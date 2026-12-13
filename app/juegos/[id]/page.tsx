@@ -74,7 +74,7 @@ export default async function GameDetailPage({ params }: PageProps<"/juegos/[id]
               <div className="rk">#{String(r.rank).padStart(2, "0")}</div>
               <div className="pl">
                 {r.name}
-                <div className="text-[10px] tracking-[0.1em] text-ink-faint">{r.date}</div>
+                <div className="text-[10px] tracking-widest text-ink-faint">{r.date}</div>
               </div>
               <div className="sc">{r.score.toLocaleString("es-ES")}</div>
             </div>
