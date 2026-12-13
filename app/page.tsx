@@ -1,10 +1,16 @@
+import { Library } from "@/components/library";
+
 export default function Home() {
   return (
-    <section className="av-hero fade-in">
-      <h1 className="flicker">Arcade Vault</h1>
-      <p className="sub">
-        Inserta una moneda para jugar<span className="blink">_</span>
-      </p>
-    </section>
+    <div className="fade-in">
+      <section className="av-hero">
+        <h1 className="flicker">ARCADE VAULT</h1>
+        <div className="sub">
+          INSERTA UNA MONEDA PARA JUGAR <span className="blink">_</span>
+        </div>
+      </section>
+
+      <Library />
+    </div>
   );
 }
