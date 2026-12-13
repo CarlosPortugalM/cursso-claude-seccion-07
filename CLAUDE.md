@@ -27,7 +27,8 @@ npx next typegen && npx tsc --noEmit   # comprobación de tipos
 ```
 
 No hay framework de tests configurado.
-
+## Skills
+Usa siempre /fronted-design para diseñar la interfaz de usuario.
 ## Arquitectura
 
 Next.js 16.5 (App Router, en `app/`) con React 19. El alias `@/*` apunta a la raíz del repositorio.
