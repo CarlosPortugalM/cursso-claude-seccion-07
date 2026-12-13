@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Permite abrir el servidor de desarrollo desde otra computadora de la red.
+  // Sin esto, Next bloquea la conexión de desarrollo (/_next/hmr) y React no hidrata.
+  allowedDevOrigins: ["100.71.141.35"],
   experimental: {
     agentFeedback: true,
   },
