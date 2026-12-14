@@ -1,4 +1,5 @@
 import { Reveal } from "@/components/home/reveal";
+import { ContactForm } from "@/components/about/contact-form";
 import { HighlightIcon, type HighlightKind } from "@/components/about/highlight-icons";
 
 const HIGHLIGHTS: { icon: HighlightKind; text: string; color: "magenta" | "cyan" | "green" }[] = [
@@ -60,10 +61,7 @@ export default function AboutPage() {
             </div>
           </div>
 
-          {/* Placeholder: el formulario real llega en el Paso 7 (<ContactForm />). */}
-          <div className="contact-form">
-            <p className="contact-sub" style={{ margin: 0 }}>FORMULARIO EN CONSTRUCCIÓN…</p>
-          </div>
+          <ContactForm />
         </div>
       </section>
     </div>
