@@ -5,12 +5,13 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { signOut, useUser } from "@/lib/user";
 
-type Section = "inicio" | "biblioteca" | "salon" | "acceso";
+type Section = "inicio" | "biblioteca" | "salon" | "about" | "acceso";
 
 function sectionOf(pathname: string): Section | null {
   if (pathname === "/") return "inicio";
   if (pathname === "/games" || pathname.startsWith("/juegos/")) return "biblioteca";
   if (pathname.startsWith("/salon")) return "salon";
+  if (pathname.startsWith("/about")) return "about";
   if (pathname.startsWith("/acceso")) return "acceso";
   return null;
 }
@@ -42,6 +43,9 @@ export function Nav() {
           </Link>
           <Link href="/salon" className={activeClass("salon")}>
             Salón de la Fama
+          </Link>
+          <Link href="/about" className={activeClass("about")}>
+            Acerca de
           </Link>
         </div>
         <div className="spacer" />
@@ -89,6 +93,9 @@ export function Nav() {
         </Link>
         <Link href="/salon" className={activeClass("salon")} onClick={close}>
           Salón de la Fama
+        </Link>
+        <Link href="/about" className={activeClass("about")} onClick={close}>
+          Acerca de
         </Link>
         <Link href="/acceso" className={activeClass("acceso")} onClick={close}>
           {user ? "Cuenta" : "Iniciar Sesión"}
