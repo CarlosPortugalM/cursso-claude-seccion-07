@@ -8,7 +8,7 @@ import { signOut, useUser } from "@/lib/user";
 type Section = "biblioteca" | "salon" | "acceso";
 
 function sectionOf(pathname: string): Section | null {
-  if (pathname === "/" || pathname.startsWith("/juegos/")) return "biblioteca";
+  if (pathname === "/games" || pathname.startsWith("/juegos/")) return "biblioteca";
   if (pathname.startsWith("/salon")) return "salon";
   if (pathname.startsWith("/acceso")) return "acceso";
   return null;
@@ -33,7 +33,7 @@ export function Nav() {
           </div>
         </Link>
         <div className="links">
-          <Link href="/" className={activeClass("biblioteca")}>
+          <Link href="/games" className={activeClass("biblioteca")}>
             Biblioteca
           </Link>
           <Link href="/salon" className={activeClass("salon")}>
@@ -77,7 +77,7 @@ export function Nav() {
         inert={!open}
       >
         <div className="pixel neon-cyan mb-4 text-[11px]">MENÚ</div>
-        <Link href="/" className={activeClass("biblioteca")} onClick={close}>
+        <Link href="/games" className={activeClass("biblioteca")} onClick={close}>
           Biblioteca
         </Link>
         <Link href="/salon" className={activeClass("salon")} onClick={close}>

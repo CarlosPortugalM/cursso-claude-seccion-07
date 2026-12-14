@@ -18,12 +18,12 @@ export function AuthForm() {
     e.preventDefault();
     // Mock: sin validación ni backend. signIn pasa el nombre a mayúsculas y lo corta a 10.
     signIn({ name: user.trim() || "PLAYER1" });
-    router.push("/");
+    router.push("/games");
   };
 
   const playAsGuest = () => {
     signOut();
-    router.push("/");
+    router.push("/games");
   };
 
   return (
