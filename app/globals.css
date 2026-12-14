@@ -1292,6 +1292,11 @@
 .term-body .dim { color: var(--ink-dim); }
 .term-body .success { margin-top: 12px; color: var(--green); text-shadow: 0 0 6px rgba(0,255,136,0.45); font-weight: 700; white-space: pre-wrap; }
 .term-body .caret { animation: blink 1s steps(1) infinite; }
+
+/* Estilos propios de SPEC 03 (no están en la referencia) */
+.field-error { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: #ff5f56; text-shadow: 0 0 6px rgba(255,95,86,0.35); }
+.terminal-error { background: #000; border: 1px solid #ff5f56; box-shadow: 0 0 22px rgba(255,95,86,0.25); font-family: var(--mono); overflow: hidden; }
+.term-body .error { margin-top: 12px; color: #ff5f56; text-shadow: 0 0 6px rgba(255,95,86,0.45); font-weight: 700; white-space: pre-wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
