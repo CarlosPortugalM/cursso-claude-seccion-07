@@ -24,7 +24,7 @@ SPEC 02 dejó fuera la pantalla "Acerca de" porque tiene formulario y estados pr
 - Estados del formulario: edición, enviando, error de validación, éxito (terminal verde) y fallo de envío (terminal rojo).
 - Enlace "Acerca de" en la Nav de escritorio y en el panel móvil, después de "Salón de la Fama".
 - Portar a `app/globals.css` las clases de About que faltan.
-- `.env.example` con las tres variables de entorno.
+- `.env.template` con las tres variables de entorno.
 
 **Fuera de alcance (para specs futuros):**
 
@@ -60,7 +60,7 @@ export function validateContact(values: ContactValues): Partial<Record<ContactFi
 Variables de entorno (solo servidor, nunca `NEXT_PUBLIC_`):
 
 ```bash
-# .env.example
+# .env.template
 RESEND_API_KEY=re_xxxxxxxx
 RESEND_FROM_EMAIL="Arcade Vault <onboarding@resend.dev>"
 CONTACT_TO_EMAIL=equipo@example.com
@@ -95,18 +95,18 @@ Nuevos:
 - `components/about/highlight-icons.tsx` (`HighlightIcon`, Server Component).
 - `components/about/contact-form.tsx` (`"use client"`, `useActionState`).
 - `emails/contact-message.tsx` (plantilla React Email).
-- `.env.example`.
+- `.env.template`.
 
 Modificados:
 
 - `package.json` (dependencias `resend` y `@react-email/components`).
 - `components/nav.tsx` (enlace "Acerca de" y sección `about` en `sectionOf`).
 - `app/globals.css` (clases de About).
-- `.gitignore` (añadir `!.env.example` para que se versione).
+- `.gitignore` (añadir `!.env.template` para que se versione).
 
 ## Plan de implementación
 
-1. Instalar `resend` y `@react-email/components`. Crear `.env.example` y añadir `!.env.example` a `.gitignore`. Verificación: `npm run build` sigue pasando.
+1. Instalar `resend` y `@react-email/components`. Crear `.env.template` y añadir `!.env.template` a `.gitignore`. Verificación: `npm run build` sigue pasando.
 2. Portar a `app/globals.css` desde `references/home-about/styles.css` las clases y animaciones de About. Incluye `about*`, `highlight*`, `hl-*`, `div-bar`, `div-pixels`, `contact-*`, `tip*`, `terminal-success`, `term-*`, `.btn.press`, `@keyframes pxblink` y `@keyframes shake`, y sus media queries. Omitir lo que ya exista (`.field`, `.btn.xl`, `.fade-in`).
 3. Añadir estilos nuevos que no están en la referencia: `.field-error` (texto rojo bajo el campo) y `.terminal-error` (variante de `terminal-success` con borde y línea final en rojo).
 4. Crear `components/about/highlight-icons.tsx` y `app/about/page.tsx` con hero, divisor e intro de contacto. Montar `<Reveal />`. El formulario es todavía un placeholder. Verificación: `/about` se ve como la referencia salvo el formulario.
@@ -151,7 +151,7 @@ Modificados:
 - [ ] Rellenar el honeypot `website` (desde DevTools) muestra el terminal verde y no envía ningún correo.
 - [ ] El campo honeypot no es visible ni alcanzable con Tab.
 - [ ] `RESEND_API_KEY` no aparece en ningún archivo de `.next/static/`.
-- [ ] `.env.example` está versionado y `.env.local` sigue ignorado por git.
+- [ ] `.env.template` está versionado y `.env.local` sigue ignorado por git.
 
 ## Decisiones
 
@@ -178,9 +178,9 @@ Modificados:
 
 | Riesgo | Mitigación |
 | --- | --- |
-| Con `onboarding@resend.dev`, Resend solo entrega a la dirección dueña de la cuenta | `CONTACT_TO_EMAIL` debe ser esa dirección hasta verificar un dominio; documentado en `.env.example`. |
+| Con `onboarding@resend.dev`, Resend solo entrega a la dirección dueña de la cuenta | `CONTACT_TO_EMAIL` debe ser esa dirección hasta verificar un dominio; documentado en `.env.template`. |
 | La clave de API se filtra al cliente | Solo se lee en `app/about/actions.ts` (`"use server"`), sin prefijo `NEXT_PUBLIC_`; criterio de aceptación sobre `.next/static/`. |
-| `.gitignore` ignora `.env*` y por tanto `.env.example` | Excepción `!.env.example` en el paso 1. |
+| `.gitignore` ignora `.env*` y por tanto `.env.template` | Excepción `!.env.template` en el paso 1. |
 | Con `<Activity>`, al volver a `/about` el formulario conserva el estado (p. ej. terminal de éxito) | Comportamiento aceptado: "ENVIAR OTRO MENSAJE" lo reinicia. |
 | `@react-email/components` incompatible con React 19.3 o Turbopack | Comprobar en el paso 1 con `npm run build`; si falla, se para y se decide. |
 | Colisión de clases al portar CSS (`.field`, `.btn.xl`, `.fade-in`, `.kicker`) | Comparar con `app/globals.css` antes de pegar; no duplicar selectores. |
