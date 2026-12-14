@@ -1,6 +1,6 @@
 # SPEC 02 — Landing de Inicio
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-13
 > **Objetivo:** Implementar en `/` la vista de Inicio de `references/home-about/` y mover la Biblioteca a `/games`, solo con datos mock y sin lógica nueva.
