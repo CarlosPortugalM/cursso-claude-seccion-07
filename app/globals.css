@@ -196,6 +196,18 @@
 .av-nav .coin-counter .coin { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff8b0, #f5ff00 60%, #b0b800); box-shadow: 0 0 8px var(--yellow); }
 .av-nav .auth-btn { margin-left: 16px; }
 .av-nav .hamburger { display: none; }
+/* SPEC 03: con 4 enlaces la Nav no debe partir textos en varias líneas */
+.av-nav .logo-text, .av-nav .links a, .av-nav .coin-counter, .av-nav .auth-btn { white-space: nowrap; }
+@media (max-width: 1279.98px) {
+  .av-nav { gap: 12px; padding: 14px 20px; }
+  .av-nav .links { margin-left: 8px; gap: 0; }
+  .av-nav .links a { padding: 10px 9px; letter-spacing: 0.1em; }
+  .av-nav .links a.active::after { left: 9px; right: 9px; }
+  .av-nav .auth-btn { margin-left: 0; }
+}
+@media (max-width: 1099.98px) {
+  .av-nav .logo-text, .av-nav .coin-counter { display: none; }
+}
 
 @media (max-width: 899.98px) {
   .av-nav { padding: 12px 16px; }
