@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { signIn, signOut } from "@/lib/user";
 
@@ -9,7 +9,16 @@ type Tab = "in" | "up";
 export function AuthForm() {
   const router = useRouter();
   const ids = useId();
-  const [tab, setTab] = useState<Tab>("in");
+  // /acceso?modo=crear abre directamente la pestaña CREAR CUENTA.
+  const modo = useSearchParams().get("modo");
+  const [tab, setTab] = useState<Tab>(modo === "crear" ? "up" : "in");
+  // La ruta se conserva con <Activity> al navegar, así que el estado sobrevive:
+  // si cambia ?modo, se vuelve a elegir la pestaña durante el render.
+  const [prevModo, setPrevModo] = useState(modo);
+  if (modo !== prevModo) {
+    setPrevModo(modo);
+    setTab(modo === "crear" ? "up" : "in");
+  }
   const [user, setUser] = useState("");
   const [pass, setPass] = useState("");
   const [email, setEmail] = useState("");
@@ -18,12 +27,12 @@ export function AuthForm() {
     e.preventDefault();
     // Mock: sin validación ni backend. signIn pasa el nombre a mayúsculas y lo corta a 10.
     signIn({ name: user.trim() || "PLAYER1" });
-    router.push("/");
+    router.push("/games");
   };
 
   const playAsGuest = () => {
     signOut();
-    router.push("/");
+    router.push("/games");
   };
 
   return (
