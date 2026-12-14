@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { signOut, useUser } from "@/lib/user";
 
-type Section = "biblioteca" | "salon" | "acceso";
+type Section = "inicio" | "biblioteca" | "salon" | "acceso";
 
 function sectionOf(pathname: string): Section | null {
+  if (pathname === "/") return "inicio";
   if (pathname === "/games" || pathname.startsWith("/juegos/")) return "biblioteca";
   if (pathname.startsWith("/salon")) return "salon";
   if (pathname.startsWith("/acceso")) return "acceso";
@@ -33,6 +34,9 @@ export function Nav() {
           </div>
         </Link>
         <div className="links">
+          <Link href="/" className={activeClass("inicio")}>
+            Inicio
+          </Link>
           <Link href="/games" className={activeClass("biblioteca")}>
             Biblioteca
           </Link>
@@ -77,6 +81,9 @@ export function Nav() {
         inert={!open}
       >
         <div className="pixel neon-cyan mb-4 text-[11px]">MENÚ</div>
+        <Link href="/" className={activeClass("inicio")} onClick={close}>
+          Inicio
+        </Link>
         <Link href="/games" className={activeClass("biblioteca")} onClick={close}>
           Biblioteca
         </Link>
