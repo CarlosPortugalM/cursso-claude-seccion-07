@@ -3,7 +3,7 @@
 > **Estado:** Aprobado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-13
-> **Objetivo:** Implementar en `/` la vista de Inicio de `references/home-about/` y mover la Biblioteca a `/biblioteca`, solo con datos mock y sin lógica nueva.
+> **Objetivo:** Implementar en `/` la vista de Inicio de `references/home-about/` y mover la Biblioteca a `/games`, solo con datos mock y sin lógica nueva.
 
 ## Por qué existe este spec
 
@@ -22,7 +22,7 @@ La referencia `references/home-about/arcade-vault-standalone.html` es un bundle 
   - `// 04 PRECIOS`: tarjeta "JUGADOR VAULT $0 / SIEMPRE" con sello "FREE PLAY" y tres preguntas de FAQ.
   - CTA final "¿LISTO PARA JUGAR?" + "INSERTAR MONEDA →".
 - Animaciones: aparición `.reveal` con `IntersectionObserver`, siluetas flotantes, `pulse`, `blink` y las demás animaciones CSS de la referencia.
-- Biblioteca movida de `/` a `/biblioteca` (mismo contenido que en SPEC 01).
+- Biblioteca movida de `/` a `/games` (mismo contenido que en SPEC 01).
 - Nav: nuevo enlace "Inicio" en escritorio y panel móvil, antes de "Biblioteca".
 - `AuthForm` abre la pestaña "Crear cuenta" cuando la URL es `/acceso?modo=crear`.
 - Destinos de navegación actualizados (ver tabla de enlaces).
@@ -74,25 +74,25 @@ Convenciones:
 | --- | --- |
 | Logo de la Nav | `/` |
 | Nav "Inicio" | `/` |
-| Nav "Biblioteca" | `/biblioteca` |
-| Hero "▶ EXPLORAR JUEGOS", "VER TODOS LOS JUEGOS →", "INSERTAR MONEDA →" | `/biblioteca` |
+| Nav "Biblioteca" | `/games` |
+| Hero "▶ EXPLORAR JUEGOS", "VER TODOS LOS JUEGOS →", "INSERTAR MONEDA →" | `/games` |
 | Hero "✦ CREAR CUENTA", Precios "EMPEZAR GRATIS →" | `/acceso?modo=crear` |
 | `mini-card` | `/juegos/[id]` |
 | "VER SALÓN →" | `/salon` |
-| Botones "volver" de Detalle, Reproductor y Salón | `/biblioteca` |
-| `router.push` tras enviar `AuthForm` o entrar como INVITADO | `/biblioteca` |
+| Botones "volver" de Detalle, Reproductor y Salón | `/games` |
+| `router.push` tras enviar `AuthForm` o entrar como INVITADO | `/games` |
 
 Estado activo de la Nav:
 
 - "Inicio" solo en `/`.
-- "Biblioteca" en `/biblioteca`, `/juegos/*` y `/juegos/*/jugar`.
+- "Biblioteca" en `/games`, `/juegos/*` y `/juegos/*/jugar`.
 - "Salón de la Fama" en `/salon`, sin cambios.
 
 ## Archivos
 
 Nuevos:
 
-- `app/biblioteca/page.tsx` (contenido actual de `app/page.tsx`).
+- `app/games/page.tsx` (contenido actual de `app/page.tsx`).
 - `components/home/data.ts`
 - `components/home/silhouettes.tsx` (8 SVG decorativos, Server Component).
 - `components/home/icons.tsx` (`FeatureIcon`, Server Component).
@@ -103,14 +103,14 @@ Modificados:
 - `app/page.tsx` (landing).
 - `app/globals.css` (clases de la landing).
 - `components/nav.tsx` (enlace Inicio, nuevas rutas y estado activo).
-- `components/auth-form.tsx` (pestaña inicial desde `?modo=crear`, destino `/biblioteca`).
+- `components/auth-form.tsx` (pestaña inicial desde `?modo=crear`, destino `/games`).
 - `app/acceso/page.tsx` (`<Suspense>` alrededor de `AuthForm`).
 - `app/juegos/[id]/page.tsx`, `components/game-player.tsx`, `app/salon/page.tsx` (botones volver).
 
 ## Plan de implementación
 
-1. Mover la Biblioteca: crear `app/biblioteca/page.tsx` con el contenido actual de `app/page.tsx`. Dejar en `app/page.tsx` un placeholder mínimo. Verificación: `/biblioteca` se ve igual que el antiguo `/`.
-2. Actualizar destinos: Nav ("Biblioteca" → `/biblioteca`, `sectionOf` con la nueva regla), botones volver de Detalle, Reproductor y Salón, y `router.push` de `AuthForm` a `/biblioteca`. Verificación: `grep` no encuentra `href="/"` fuera del logo y del enlace Inicio.
+1. Mover la Biblioteca: crear `app/games/page.tsx` con el contenido actual de `app/page.tsx`. Dejar en `app/page.tsx` un placeholder mínimo. Verificación: `/games` se ve igual que el antiguo `/`.
+2. Actualizar destinos: Nav ("Biblioteca" → `/games`, `sectionOf` con la nueva regla), botones volver de Detalle, Reproductor y Salón, y `router.push` de `AuthForm` a `/games`. Verificación: `grep` no encuentra `href="/"` fuera del logo y del enlace Inicio.
 3. Añadir el enlace "Inicio" a la Nav de escritorio y al panel móvil, con estado activo solo en `/`.
 4. Portar a `app/globals.css` las clases de la landing desde `references/home-about/styles.css`: `home*`, `hero-eyebrow`, `hero-scroll`, `silo`, `section-head`, `kicker`, `section-title`, `section-rule`, `feature-*`, `ft-*`, `mini-*`, `stat-*`, `stats-inner`, `activity-*`, `ac-*`, `ticker`, `tick-row`, `tk-*`, `top-*`, `tp-*`, `lb-link`, `pricing-*`, `price-card`, `pc-*`, `faq-*`, `final-*`, `reveal`, `btn.xl`, `pulse` y sus `@keyframes` y media queries. Omitir las que ya existan.
 5. Crear `components/home/data.ts` con las constantes, `silhouettes.tsx` e `icons.tsx`.
@@ -123,26 +123,26 @@ Modificados:
 
 - [ ] `npm run build` termina sin errores.
 - [ ] `npm run lint` y `npx next typegen && npx tsc --noEmit` terminan sin errores.
-- [ ] La consola no muestra errores ni avisos de hidratación en `/`, `/biblioteca` y `/acceso?modo=crear`.
+- [ ] La consola no muestra errores ni avisos de hidratación en `/`, `/games` y `/acceso?modo=crear`.
 - [ ] `/` muestra el hero con el título "EL ARCADE / CLÁSICO ESTÁ / DE VUELTA" y las 8 siluetas.
 - [ ] `/` muestra 4 feature-cards, 6 mini-cards, 3 stats, 7 filas de últimas puntuaciones, 5 filas de top jugadores, la tarjeta de precio y 3 preguntas de FAQ.
 - [ ] El texto de la landing no contiene "Arkanoid", "Tetris" ni "Snake", y la primera stat dice "8+".
 - [ ] Las secciones con `.reveal` empiezan invisibles y aparecen al hacer scroll hasta ellas.
 - [ ] Clic en una mini-card lleva a `/juegos/<id>` de ese juego.
-- [ ] "▶ EXPLORAR JUEGOS", "VER TODOS LOS JUEGOS →" e "INSERTAR MONEDA →" llevan a `/biblioteca`.
+- [ ] "▶ EXPLORAR JUEGOS", "VER TODOS LOS JUEGOS →" e "INSERTAR MONEDA →" llevan a `/games`.
 - [ ] "✦ CREAR CUENTA" y "EMPEZAR GRATIS →" llevan a `/acceso?modo=crear` con la pestaña CREAR CUENTA activa y el campo de correo visible.
 - [ ] `/acceso` sin parámetro sigue abriendo la pestaña INICIAR SESIÓN.
 - [ ] "VER SALÓN →" lleva a `/salon`.
-- [ ] `/biblioteca` muestra las 8 tarjetas con buscador y chips, igual que el antiguo `/`.
-- [ ] El enlace activo de la Nav es "Inicio" en `/`, "Biblioteca" en `/biblioteca`, `/juegos/*` y `/juegos/*/jugar`, y "Salón de la Fama" en `/salon`.
+- [ ] `/games` muestra las 8 tarjetas con buscador y chips, igual que el antiguo `/`.
+- [ ] El enlace activo de la Nav es "Inicio" en `/`, "Biblioteca" en `/games`, `/juegos/*` y `/juegos/*/jugar`, y "Salón de la Fama" en `/salon`.
 - [ ] El panel móvil (< 900 px) muestra Inicio, Biblioteca y Salón de la Fama; elegir uno cierra el panel.
-- [ ] Los botones volver de Detalle, Reproductor (FIN → VOLVER AL VAULT) y Salón llevan a `/biblioteca`.
-- [ ] Iniciar sesión o entrar como INVITADO redirige a `/biblioteca`.
+- [ ] Los botones volver de Detalle, Reproductor (FIN → VOLVER AL VAULT) y Salón llevan a `/games`.
+- [ ] Iniciar sesión o entrar como INVITADO redirige a `/games`.
 - [ ] Navegar de `/` a otra ruta y volver no deja secciones `.reveal` invisibles.
 
 ## Decisiones
 
-- **Sí:** landing en `/` y Biblioteca en `/biblioteca`. Coincide con la referencia, donde el logo lleva a Inicio.
+- **Sí:** landing en `/` y Biblioteca en `/games`. Coincide con la referencia, donde el logo lleva a Inicio.
 - **No:** landing en `/inicio`. El logo no llevaría a la landing y la referencia quedaría desalineada.
 - **Sí:** portar desde `home.jsx`, `nav.jsx` y `styles.css`. El HTML standalone es un bundle ilegible con el mismo contenido.
 - **No:** incluir "Acerca de" y contacto. Es otra pantalla con formulario y estados propios; merece su spec.
@@ -152,7 +152,7 @@ Modificados:
 - **Sí:** `.reveal` con `IntersectionObserver` en un componente cliente pequeño. La página sigue siendo Server Component.
 - **No:** convertir toda la landing en Client Component. Solo `reveal.tsx` necesita el navegador.
 - **Sí:** `/acceso?modo=crear` abre la pestaña Crear cuenta. URL compartible y coherente con `?juego=` del Salón.
-- **Sí:** botones volver y redirección tras login a `/biblioteca`. Conserva el comportamiento actual del flujo de juego.
+- **Sí:** botones volver y redirección tras login a `/games`. Conserva el comportamiento actual del flujo de juego.
 - **Sí:** textos ajustados al catálogo propio (títulos propios y "8+ JUEGOS"). Evita marcas ajenas y cifras falsas.
 - **No:** copiar literal "Arkanoid, Tetris, Snake" y "12+".
 - **Sí:** reutilizar las clases CSS de la referencia en `app/globals.css`, igual que SPEC 01.
