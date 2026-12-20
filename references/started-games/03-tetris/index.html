@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tetris</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <h1 class="title">TETRIS</h1>
+  <div class="wrapper">
+    <div class="game-container">
+      <canvas id="board" width="300" height="600"></canvas>
+
+      <aside class="panel">
+        <div class="panel-section">
+          <span class="label">SCORE</span>
+          <span class="value" id="score">0</span>
+        </div>
+        <div class="panel-section">
+          <span class="label">LINES</span>
+          <span class="value" id="lines">0</span>
+        </div>
+        <div class="panel-section">
+          <span class="label">LEVEL</span>
+          <span class="value" id="level">1</span>
+        </div>
+        <div class="panel-section">
+          <span class="label">COMBO</span>
+          <span class="value" id="combo">—</span>
+          <span class="badge hidden" id="b2b">B2B</span>
+        </div>
+        <div class="panel-section">
+          <span class="label">POWER-UP</span>
+          <span id="power-info">en 5 líneas</span>
+        </div>
+
+        <div class="panel-section">
+          <span class="label">NEXT</span>
+          <canvas id="next-canvas" width="120" height="120"></canvas>
+        </div>
+
+        <div class="panel-section controls">
+          <span class="label">CONTROLS</span>
+          <ul>
+            <li><kbd>←</kbd><kbd>→</kbd> mover</li>
+            <li><kbd>↑</kbd> rotar</li>
+            <li><kbd>↓</kbd> bajar</li>
+            <li><kbd>Space</kbd> caída</li>
+            <li><kbd>P</kbd><kbd>Esc</kbd> pausa</li>
+            <li><kbd>M</kbd> sonido</li>
+            <li><kbd>K</kbd> skin</li>
+          </ul>
+        </div>
+
+        <div class="panel-section">
+          <label class="label" for="skin-select">SKIN</label>
+          <select id="skin-select" tabindex="-1" aria-label="Cambiar skin"></select>
+        </div>
+
+        <button id="theme-btn" type="button" tabindex="-1" aria-label="Cambiar tema"></button>
+      </aside>
+    </div>
+
+    <div id="overlay" class="overlay hidden">
+      <div class="overlay-box">
+        <p id="overlay-title">GAME OVER</p>
+        <p id="overlay-score"></p>
+
+        <div id="pause-menu" class="menu hidden">
+          <div id="menu-main" class="menu-view">
+            <button type="button" class="menu-item" data-action="resume" tabindex="-1">Reanudar</button>
+            <button type="button" class="menu-item" data-action="restart" tabindex="-1">Reiniciar</button>
+            <button type="button" class="menu-item" data-action="controls" tabindex="-1">Ver controles</button>
+            <div class="menu-item level-item" data-action="level">
+              <button type="button" class="level-arrow" data-dir="-1" tabindex="-1" aria-label="Bajar nivel inicial">◀</button>
+              <span>Nivel inicial <strong id="start-level">1</strong></span>
+              <button type="button" class="level-arrow" data-dir="1" tabindex="-1" aria-label="Subir nivel inicial">▶</button>
+            </div>
+            <p class="menu-hint">El nivel inicial se aplica en la próxima partida</p>
+          </div>
+
+          <div id="menu-controls" class="menu-view hidden">
+            <ul class="menu-keys">
+              <li><span><kbd>←</kbd><kbd>→</kbd></span> Mover</li>
+              <li><span><kbd>↑</kbd><kbd>X</kbd></span> Rotar</li>
+              <li><span><kbd>↓</kbd></span> Soft drop</li>
+              <li><span><kbd>Espacio</kbd></span> Hard drop</li>
+              <li><span><kbd>P</kbd><kbd>Esc</kbd></span> Pausa / reanudar</li>
+              <li><span><kbd>M</kbd></span> Sonido</li>
+              <li><span><kbd>K</kbd></span> Cambiar skin</li>
+            </ul>
+            <p class="menu-hint">En el menú: <kbd>↑</kbd><kbd>↓</kbd> elegir · <kbd>←</kbd><kbd>→</kbd> nivel · <kbd>Enter</kbd> aceptar</p>
+            <button type="button" class="menu-item" data-action="back" tabindex="-1">Volver</button>
+          </div>
+        </div>
+
+
+        <p id="record-msg" class="record-msg hidden"></p>
+        <form id="name-form" class="name-form hidden" autocomplete="off">
+          <input id="name-input" type="text" maxlength="12" placeholder="Tu nombre" aria-label="Nombre del jugador" spellcheck="false" />
+          <button type="submit">Guardar</button>
+        </form>
+
+        <section id="records" class="records hidden">
+          <span class="label">MEJORES PUNTUACIONES</span>
+          <table class="records-table">
+            <thead>
+              <tr><th>#</th><th>Nombre</th><th>Puntos</th><th>Líneas</th><th>Combo</th></tr>
+            </thead>
+            <tbody id="records-body"></tbody>
+          </table>
+          <div class="records-stats">
+            <span>Mejor combo <b id="best-combo">—</b></span>
+            <span>Líneas máx. <b id="best-lines">0</b></span>
+          </div>
+          <button id="reset-records-btn" type="button" class="link-btn">Borrar récords</button>
+        </section>
+
+        <button id="restart-btn" type="button" tabindex="-1">Reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

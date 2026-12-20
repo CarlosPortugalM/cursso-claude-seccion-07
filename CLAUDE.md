@@ -24,7 +24,10 @@ npm run build    # build de producción
 npm run start    # sirve el build
 npm run lint     # ESLint CLI (`next lint` ya no existe en Next 16)
 npx next typegen && npx tsc --noEmit   # comprobación de tipos
+npx prettier --write .   # formatear todo el proyecto
 ```
+
+Un hook `PostToolUse` (`.claude/settings.json` → `.claude/hooks/format-and-lint.sh`) pasa Prettier y `eslint --fix` a cada archivo que Claude edita o crea, en silencio.
 
 No hay framework de tests configurado.
 ## Skills
