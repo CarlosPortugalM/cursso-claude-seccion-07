@@ -2,7 +2,9 @@ import type { CreateEngine } from "./types";
 
 // Cada motor se carga con `import()` dinámico: los juegos sin motor no descargan
 // su chunk y el servidor nunca evalúa código de canvas.
-const ENGINES: Readonly<Record<string, () => Promise<CreateEngine>>> = {};
+const ENGINES: Readonly<Record<string, () => Promise<CreateEngine>>> = {
+  rocas: () => import("./rocas/engine").then((m) => m.createRocasEngine),
+};
 
 export function hasEngine(id: string): boolean {
   return Object.hasOwn(ENGINES, id);
