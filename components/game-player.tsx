@@ -82,7 +82,9 @@ export function GamePlayer({ game }: { game: Game }) {
   };
 
   const togglePause = () => {
-    if (engine) {
+    if (hasRealEngine) {
+      // La pausa de los juegos con motor vive en el propio motor.
+      if (!engine) return;
       if (engineState.phase === "paused") engine.resume();
       else engine.pause();
     } else {
