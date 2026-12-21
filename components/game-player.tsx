@@ -169,6 +169,39 @@ export function GamePlayer({ game }: { game: Game }) {
               <div className="player-ship" />
             </div>
           )}
+          {hasRealEngine && engineState.phase === "ready" && (
+            <div className="crt-content z-5 bg-black/60">
+              <div>
+                <div className="pixel neon-cyan text-[26px]">ROCAS</div>
+                <div className="mono mt-3 text-[11px] tracking-[0.16em] text-ink-dim">
+                  ← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR
+                </div>
+                <div className="pixel neon-yellow mt-4 text-[12px]">
+                  PULSA ESPACIO PARA EMPEZAR
+                </div>
+              </div>
+            </div>
+          )}
+          {hasRealEngine && engineState.phase === "paused" && (
+            <div className="crt-content z-5 bg-black/60">
+              <div>
+                <div className="pixel neon-yellow text-[22px]">EN PAUSA</div>
+                <div className="mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
+                  PULSA REANUDAR O P PARA CONTINUAR
+                </div>
+              </div>
+            </div>
+          )}
+          {!hasRealEngine && paused && (
+            <div className="crt-content z-5 bg-black/60">
+              <div>
+                <div className="pixel neon-yellow text-[22px]">EN PAUSA</div>
+                <div className="mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
+                  PULSA REANUDAR PARA CONTINUAR
+                </div>
+              </div>
+            </div>
+          )}
         </div>
         <div className="crt-bottom">
           <span className="led">SEÑAL OK</span>
