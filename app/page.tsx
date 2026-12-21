@@ -72,7 +72,7 @@ export default function Home() {
         </div>
         <div className="mini-rail">
           {GAMES.slice(0, 6).map((g) => (
-            <Link key={g.id} href={`/juegos/${g.id}`} className="mini-card">
+            <Link key={g.id} href={`/games/${g.id}`} className="mini-card">
               <div className="mini-cover">
                 <div className={"cover-bg " + g.cover} />
               </div>

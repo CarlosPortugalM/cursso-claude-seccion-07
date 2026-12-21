@@ -12,7 +12,7 @@ export function generateStaticParams() {
 
 const TOP_CLASS = [" top1", " top2", " top3"];
 
-export default async function GameDetailPage({ params }: PageProps<"/juegos/[id]">) {
+export default async function GameDetailPage({ params }: PageProps<"/games/[id]">) {
   const { id } = await params;
   const game = getGame(id);
   if (!game) notFound();
@@ -60,7 +60,7 @@ export default async function GameDetailPage({ params }: PageProps<"/juegos/[id]
             </div>
           </div>
           <div className="detail-actions">
-            <Link href={`/juegos/${game.id}/jugar`} className="btn xl pulse">
+            <Link href={`/games/${game.id}/play`} className="btn xl pulse">
               ▶ JUGAR AHORA
             </Link>
             <Link href="/games" className="btn ghost lg">
