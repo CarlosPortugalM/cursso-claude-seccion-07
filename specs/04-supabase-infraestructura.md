@@ -1,6 +1,6 @@
 # SPEC 04 — Infraestructura de Supabase
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 03
 > **Fecha:** 2026-12-20
 > **Objetivo:** Conectar Next.js con Supabase mediante clientes `@supabase/ssr` de servidor y navegador, refresco de sesión en `proxy.ts` y una ruta `/api/health`, sin tocar todavía la UI ni crear tablas.
