@@ -1,6 +1,6 @@
 # SPEC 05 — ROCAS: primer juego real de la plataforma
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-21
 > **Objetivo:** Portar a TypeScript el juego de `references/started-games/02-claude-asteroids-main/` y hacerlo jugable en `/games/rocas/play`, dentro del Reproductor existente, mediante un contrato genérico de motor de juego.
@@ -191,31 +191,31 @@ No se modifica `app/globals.css`. El canvas usa utilidades Tailwind (`absolute i
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` termina sin errores.
-- [ ] `npm run lint` y `npx next typegen && npx tsc --noEmit` terminan sin errores.
-- [ ] La consola del navegador no muestra errores ni avisos de hidratación en `/games/rocas/play`.
-- [ ] Al entrar en `/games/rocas/play` se ve la pantalla de inicio con los controles y "PULSA ESPACIO PARA EMPEZAR". Los asteroides no se mueven y el HUD muestra puntuación 0, 3 vidas y nivel 01.
-- [ ] Pulsar `Espacio` empieza la partida con 4 asteroides grandes y la nave cian en el centro, parpadeando.
-- [ ] `←` `→` rotan la nave, `↑` la propulsa con llama magenta y `Espacio` dispara. Las flechas y el espacio no hacen scroll en la página.
-- [ ] Destruir un asteroide grande suma 20 puntos en el HUD de React; uno mediano, 50; uno pequeño, 100.
-- [ ] Al chocar con un asteroide el HUD pasa a 2 vidas. La nave reaparece a los 2 s y es invulnerable 3 s.
-- [ ] Al vaciar el nivel 1, el HUD muestra nivel 02 y aparecen 5 asteroides grandes.
-- [ ] Recoger el power-up verde muestra "TRIPLE Ns" en el canvas, y cada disparo sale en abanico de 3 balas mientras dura.
-- [ ] Perder la tercera vida abre el modal "FIN DEL JUEGO" con la misma puntuación que mostraba el HUD.
-- [ ] Escribir iniciales con espacios en el input del modal no dispara ni altera la partida.
-- [ ] GUARDAR PUNTUACIÓN muestra "▸ PUNTUACIÓN GUARDADA_" y no escribe ninguna clave nueva en `localStorage`.
-- [ ] JUGAR DE NUEVO cierra el modal y vuelve a la pantalla de inicio con puntuación 0, 3 vidas y nivel 01.
-- [ ] El botón PAUSA, `P` y `Escape` muestran "EN PAUSA" y congelan el canvas. REANUDAR, `P` y `Escape` lo reanudan sin que los objetos salten de posición.
-- [ ] Tras pulsar PAUSA con el ratón, pulsar `Espacio` no reanuda ni vuelve a pausar.
-- [ ] FIN durante la partida abre el modal con la puntuación actual.
-- [ ] Cambiar de pestaña del navegador durante la partida la deja en "EN PAUSA" al volver.
-- [ ] Navegar a `/games` durante la partida y volver con "atrás" muestra la misma partida (misma puntuación) en "EN PAUSA".
-- [ ] Con la ruta oculta por `<Activity>`, el Performance panel de DevTools no registra frames de rAF del motor y pulsar `Espacio` en `/games` no altera la partida oculta.
-- [ ] `/games/caida/play` y los otros 6 juegos sin motor siguen con la simulación de SPEC 01.
-- [ ] El bundle JavaScript de `/games/caida/play` no descarga el chunk de `games/rocas/engine.ts`. Se comprueba en la pestaña Network.
-- [ ] El canvas ocupa toda la `.crt-screen`, mantiene 4:3 y sus trazos se ven nítidos en una pantalla con `devicePixelRatio` 2.
-- [ ] El detalle `/games/rocas` muestra la nueva descripción, sin la palabra "OVNIs".
-- [ ] Ningún archivo de `games/` declara variables de módulo mutables (`let` a nivel de módulo).
+- [x] `npm run build` termina sin errores.
+- [x] `npm run lint` y `npx next typegen && npx tsc --noEmit` terminan sin errores.
+- [x] La consola del navegador no muestra errores ni avisos de hidratación en `/games/rocas/play`.
+- [x] Al entrar en `/games/rocas/play` se ve la pantalla de inicio con los controles y "PULSA ESPACIO PARA EMPEZAR". Los asteroides no se mueven y el HUD muestra puntuación 0, 3 vidas y nivel 01.
+- [x] Pulsar `Espacio` empieza la partida con 4 asteroides grandes y la nave cian en el centro, parpadeando.
+- [x] `←` `→` rotan la nave, `↑` la propulsa con llama magenta y `Espacio` dispara. Las flechas y el espacio no hacen scroll en la página.
+- [x] Destruir un asteroide grande suma 20 puntos en el HUD de React; uno mediano, 50; uno pequeño, 100.
+- [x] Al chocar con un asteroide el HUD pasa a 2 vidas. La nave reaparece a los 2 s y es invulnerable 3 s.
+- [x] Al vaciar el nivel 1, el HUD muestra nivel 02 y aparecen 5 asteroides grandes.
+- [x] Recoger el power-up verde muestra "TRIPLE Ns" en el canvas, y cada disparo sale en abanico de 3 balas mientras dura.
+- [x] Perder la tercera vida abre el modal "FIN DEL JUEGO" con la misma puntuación que mostraba el HUD.
+- [x] Escribir iniciales con espacios en el input del modal no dispara ni altera la partida.
+- [x] GUARDAR PUNTUACIÓN muestra "▸ PUNTUACIÓN GUARDADA_" y no escribe ninguna clave nueva en `localStorage`.
+- [x] JUGAR DE NUEVO cierra el modal y vuelve a la pantalla de inicio con puntuación 0, 3 vidas y nivel 01.
+- [x] El botón PAUSA, `P` y `Escape` muestran "EN PAUSA" y congelan el canvas. REANUDAR, `P` y `Escape` lo reanudan sin que los objetos salten de posición.
+- [x] Tras pulsar PAUSA con el ratón, pulsar `Espacio` no reanuda ni vuelve a pausar.
+- [x] FIN durante la partida abre el modal con la puntuación actual.
+- [x] Cambiar de pestaña del navegador durante la partida la deja en "EN PAUSA" al volver.
+- [x] Navegar a `/games` durante la partida y volver con "atrás" muestra la misma partida (misma puntuación) en "EN PAUSA".
+- [x] Con la ruta oculta por `<Activity>`, el Performance panel de DevTools no registra frames de rAF del motor y pulsar `Espacio` en `/games` no altera la partida oculta.
+- [x] `/games/caida/play` y los otros 6 juegos sin motor siguen con la simulación de SPEC 01.
+- [x] El bundle JavaScript de `/games/caida/play` no descarga el chunk de `games/rocas/engine.ts`. Se comprueba en la pestaña Network.
+- [x] El canvas ocupa toda la `.crt-screen`, mantiene 4:3 y sus trazos se ven nítidos en una pantalla con `devicePixelRatio` 2.
+- [x] El detalle `/games/rocas` muestra la nueva descripción, sin la palabra "OVNIs".
+- [x] Ningún archivo de `games/` declara variables de módulo mutables (`let` a nivel de módulo).
 
 ## Decisiones
 

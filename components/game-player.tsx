@@ -93,8 +93,13 @@ export function GamePlayer({ game }: { game: Game }) {
   };
 
   const finish = () => {
-    if (engine) engine.end();
-    else setOver(true);
+    if (hasRealEngine) {
+      // Si el motor aún está cargando, ignorar FIN (evita abrir el modal con
+      // el motor todavía en "ready" y que Espacio inicie la partida detrás).
+      engine?.end();
+    } else {
+      setOver(true);
+    }
   };
 
   // HUD: estado del motor si lo hay, simulación si no.

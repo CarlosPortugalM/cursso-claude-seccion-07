@@ -52,6 +52,7 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
   let needsRedraw = false;
   let lastEmitted: EngineState = initialState;
   let connectedToCanvas = false;
+  let dprQuery: MediaQueryList | null = null;
 
   // Partida inicial en fase "ready", con los asteroides ya colocados.
   resetGame();
@@ -451,6 +452,7 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     window.addEventListener("keydown", onKeydown);
     window.addEventListener("keyup", onKeyup);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    watchDpr();
 
     // Arrancar rAF
     lastTime = null;
@@ -462,6 +464,26 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     canvas!.width = W * dpr;
     canvas!.height = H * dpr;
     ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // Si la ventana pasa a una pantalla con otra densidad, redimensiona el buffer.
+  function onDprChange(): void {
+    watchDpr();
+    resizeCanvas();
+    needsRedraw = true;
+  }
+
+  function watchDpr(): void {
+    dprQuery?.removeEventListener("change", onDprChange);
+    dprQuery = window.matchMedia(
+      `(resolution: ${window.devicePixelRatio || 1}dppx)`,
+    );
+    dprQuery.addEventListener("change", onDprChange);
+  }
+
+  function unwatchDpr(): void {
+    dprQuery?.removeEventListener("change", onDprChange);
+    dprQuery = null;
   }
 
   function detach(): void {
@@ -478,10 +500,11 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
       rafId = null;
     }
 
-    // quita los TRES listeners con las mismas referencias
+    // quita los listeners con las mismas referencias
     window.removeEventListener("keydown", onKeydown);
     window.removeEventListener("keyup", onKeyup);
     document.removeEventListener("visibilitychange", onVisibilityChange);
+    unwatchDpr();
 
     // vacía keys
     keys.clear();
