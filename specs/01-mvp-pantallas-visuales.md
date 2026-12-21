@@ -17,15 +17,15 @@ El tema visual ya está portado: `app/globals.css` contiene todas las clases de 
 
 - Rutas App Router para las cinco pantallas:
   - `/` → Biblioteca (hero, buscador, chips de categoría, grilla de tarjetas con efecto tilt, estado "NO HAY RESULTADOS").
-  - `/juegos/[id]` → Detalle (portada, tags, descripción, stat-strip, acciones, leaderboard de 10 filas).
-  - `/juegos/[id]/jugar` → Reproductor (HUD, pantalla CRT decorativa, puntuación simulada, pausa, modal "FIN DEL JUEGO").
+  - `/games/[id]` → Detalle (portada, tags, descripción, stat-strip, acciones, leaderboard de 10 filas).
+  - `/games/[id]/play` → Reproductor (HUD, pantalla CRT decorativa, puntuación simulada, pausa, modal "FIN DEL JUEGO").
   - `/acceso` → Acceso (pestañas Iniciar sesión / Crear cuenta, formulario, invitado, botones sociales inertes).
   - `/salon` → Salón de la Fama (pestañas por juego vía `?juego=`, podio, tabla de 12 filas, fila "TU MEJOR MARCA" si hay sesión).
 - Nav global (escritorio + panel móvil con hamburguesa) y footer en `app/layout.tsx`.
 - Datos mock tipados en `lib/games.ts` (8 juegos, categorías, `seededScores` determinista).
 - Sesión mock en `localStorage` (`av_user`): iniciar sesión, crear cuenta, cerrar sesión, jugar como invitado.
 - Simulación visual del Reproductor tal como la plantilla: puntuación que sube cada 220 ms, nivel que sube, PAUSA/REANUDAR, FIN, JUGAR DE NUEVO, SALIR.
-- Ids de juego inexistentes en `/juegos/[id]` y `/juegos/[id]/jugar` devuelven 404 con `notFound()`.
+- Ids de juego inexistentes en `/games/[id]` y `/games/[id]/play` devuelven 404 con `notFound()`.
 
 **Fuera de alcance (para specs futuros):**
 
@@ -90,7 +90,7 @@ Nuevos:
 - `components/game-player.tsx` (client)
 - `components/auth-form.tsx` (client)
 - `components/hall-of-fame.tsx` (client, por la fila del usuario)
-- `app/juegos/[id]/page.tsx`, `app/juegos/[id]/jugar/page.tsx`
+- `app/games/[id]/page.tsx`, `app/games/[id]/play/page.tsx`
 - `app/acceso/page.tsx`, `app/salon/page.tsx`
 
 Modificados:
@@ -102,9 +102,9 @@ Modificados:
 1. Crear `lib/games.ts` con tipos, `GAMES`, `CATS`, `getGame` y `seededScores`. Verificación: `npx next typegen && npx tsc --noEmit` pasa.
 2. Crear `lib/user.ts` con `useUser`, `signIn`, `signOut` sobre `localStorage["av_user"]` (con `try/catch` y `getServerSnapshot` → `null`).
 3. Crear `components/nav.tsx` (logo, enlaces con `<Link>`, estado activo con `usePathname`, contador de créditos fijo, botón Iniciar sesión / `NOMBRE ▾` que cierra sesión, hamburguesa + panel móvil) y `components/footer.tsx`. Montarlos en `app/layout.tsx`. Verificación: la Nav aparece en `/` sin errores de hidratación.
-4. Crear `components/game-card.tsx` (tilt con `onMouseMove`, botón JUGAR con color por juego) y `components/library.tsx` (buscador + chips + grilla + vacío). Reemplazar `app/page.tsx` por hero + `<Library />`. Las tarjetas navegan a `/juegos/[id]`.
-5. Crear `app/juegos/[id]/page.tsx` como Server Component: `await params`, `getGame` o `notFound()`, `generateStaticParams` con los 8 ids, leaderboard con `seededScores`. Botones a `/juegos/[id]/jugar` y `/`.
-6. Crear `components/game-player.tsx` con HUD, CRT decorativa, intervalo de puntuación (limpiado en el cleanup del efecto), subida de nivel, overlay de pausa y modal de fin (iniciales, GUARDAR sin persistir, JUGAR DE NUEVO, VOLVER AL VAULT). Nombre inicial desde `useUser()` o `INVITADO`. Crear `app/juegos/[id]/jugar/page.tsx` con `notFound()` y `generateStaticParams`.
+4. Crear `components/game-card.tsx` (tilt con `onMouseMove`, botón JUGAR con color por juego) y `components/library.tsx` (buscador + chips + grilla + vacío). Reemplazar `app/page.tsx` por hero + `<Library />`. Las tarjetas navegan a `/games/[id]`.
+5. Crear `app/games/[id]/page.tsx` como Server Component: `await params`, `getGame` o `notFound()`, `generateStaticParams` con los 8 ids, leaderboard con `seededScores`. Botones a `/games/[id]/play` y `/`.
+6. Crear `components/game-player.tsx` con HUD, CRT decorativa, intervalo de puntuación (limpiado en el cleanup del efecto), subida de nivel, overlay de pausa y modal de fin (iniciales, GUARDAR sin persistir, JUGAR DE NUEVO, VOLVER AL VAULT). Nombre inicial desde `useUser()` o `INVITADO`. Crear `app/games/[id]/play/page.tsx` con `notFound()` y `generateStaticParams`.
 7. Crear `components/auth-form.tsx` y `app/acceso/page.tsx`. Enviar llama a `signIn({ name })` y navega a `/` con `router.push`; INVITADO llama a `signOut()` y navega a `/`. Botones sociales sin acción.
 8. Crear `components/hall-of-fame.tsx` y `app/salon/page.tsx`. La página lee `searchParams.juego` dentro de un límite `<Suspense>`; si falta o no existe, usa `GAMES[0]`. Las pestañas son `<Link href="/salon?juego=…">`. La fila del usuario se renderiza solo si `useUser()` devuelve sesión.
 
@@ -115,9 +115,9 @@ Modificados:
 - [ ] La consola del navegador no muestra errores ni avisos de hidratación en ninguna de las cinco rutas.
 - [ ] `/` muestra 8 tarjetas; escribir "ca" en el buscador deja solo CAÍDA.
 - [ ] El chip SHOOTER deja exactamente INVASORES y ROCAS; buscar "zzz" muestra "NO HAY RESULTADOS".
-- [ ] Clic en una tarjeta lleva a `/juegos/<id>` con título, descripción larga y 10 filas de leaderboard.
-- [ ] `/juegos/no-existe` y `/juegos/no-existe/jugar` responden 404.
-- [ ] "▶ JUGAR AHORA" lleva a `/juegos/<id>/jugar` y la puntuación del HUD aumenta sola.
+- [ ] Clic en una tarjeta lleva a `/games/<id>` con título, descripción larga y 10 filas de leaderboard.
+- [ ] `/games/no-existe` y `/games/no-existe/play` responden 404.
+- [ ] "▶ JUGAR AHORA" lleva a `/games/<id>/play` y la puntuación del HUD aumenta sola.
 - [ ] PAUSA detiene la puntuación y muestra "EN PAUSA"; REANUDAR la reactiva.
 - [ ] FIN abre el modal con la puntuación final; GUARDAR PUNTUACIÓN muestra "▸ PUNTUACIÓN GUARDADA_" y no escribe ninguna clave nueva en `localStorage`.
 - [ ] JUGAR DE NUEVO reinicia puntuación a 0, vidas a 3 y nivel a 01.
@@ -129,12 +129,12 @@ Modificados:
 - [ ] `/salon` muestra BLOQUE BUSTER por defecto; `/salon?juego=caida` marca CAÍDA y cambia podio y tabla.
 - [ ] `/salon?juego=inexistente` muestra BLOQUE BUSTER sin error.
 - [ ] La fila "▸ TU MEJOR MARCA EN …" aparece en el Salón solo con sesión iniciada.
-- [ ] El enlace activo de la Nav es "Biblioteca" en `/`, `/juegos/*` y `/juegos/*/jugar`, y "Salón de la Fama" en `/salon`.
+- [ ] El enlace activo de la Nav es "Biblioteca" en `/`, `/games/*` y `/games/*/play`, y "Salón de la Fama" en `/salon`.
 - [ ] Con viewport < 900 px aparece la hamburguesa; abre y cierra el panel móvil, y elegir un enlace lo cierra.
 
 ## Decisiones
 
-- **Sí:** rutas reales de App Router (`/`, `/juegos/[id]`, `/juegos/[id]/jugar`, `/acceso`, `/salon`). URLs compartibles, `notFound()` y prefetch de `<Link>`.
+- **Sí:** rutas reales de App Router (`/`, `/games/[id]`, `/games/[id]/play`, `/acceso`, `/salon`). URLs compartibles, `notFound()` y prefetch de `<Link>`.
 - **No:** SPA con router por hash como la plantilla. Desaprovecha Next y rompe con `partialPrefetching`.
 - **Sí:** simulación completa del Reproductor (contador, pausa, modal). Permite revisar todos los estados visuales antes del juego real.
 - **Sí:** sesión mock en `localStorage["av_user"]` leída con `useSyncExternalStore`. Muestra los estados con y sin sesión sin backend.

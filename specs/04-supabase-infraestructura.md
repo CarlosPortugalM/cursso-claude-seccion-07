@@ -128,8 +128,8 @@ Modificados:
 - [ ] Con `NEXT_PUBLIC_SUPABASE_URL` apuntando a un host inexistente, `GET /api/health` responde `503` con `SUPABASE_UNREACHABLE` en menos de 4 segundos.
 - [ ] Con una publishable key inválida, `GET /api/health` responde `503` con `SUPABASE_UNHEALTHY`.
 - [ ] Todas las respuestas de `/api/health` llevan `Cache-Control: no-store`.
-- [ ] Con y sin variables, `/`, `/games`, `/juegos/<id>`, `/salon`, `/about` y `/acceso` cargan sin errores en consola ni avisos de hidratación.
-- [ ] El proxy no redirige ninguna ruta: jugar en `/juegos/<id>/jugar` sigue funcionando sin sesión.
+- [ ] Con y sin variables, `/`, `/games`, `/games/<id>`, `/salon`, `/about` y `/acceso` cargan sin errores en consola ni avisos de hidratación.
+- [ ] El proxy no redirige ninguna ruta: jugar en `/games/<id>/play` sigue funcionando sin sesión.
 - [ ] Iniciar sesión en `/acceso` sigue usando el mock `av_user`: el nombre aparece en la Nav como antes.
 - [ ] Ningún archivo bajo `app/`, `components/` o `lib/` lee `PASS_DATABASE`, y ninguno usa `getSession()` en servidor.
 - [ ] `git status` no muestra `.env` ni `.env.local` como archivos por versionar.

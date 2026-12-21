@@ -1,17 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useReducer, useState, useRef } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Game } from "@/lib/games";
 import { useUser } from "@/lib/user";
-import { useGameEngine, hasEngine } from "@/games/use-game-engine";
-import { EnginePhase } from "@/games/types";
+import { hasEngine } from "@/games/registry";
+import { useGameEngine } from "@/games/use-game-engine";
+import type { EngineCallbacks, EngineState } from "@/games/types";
 
 type Run = { score: number; lives: number; level: number };
 
 type RunAction = { type: "tick"; points: number } | { type: "reset" };
 
 const INITIAL_RUN: Run = { score: 0, lives: 3, level: 1 };
+
+const INITIAL_ENGINE_STATE: EngineState = {
+  phase: "ready",
+  score: 0,
+  lives: 3,
+  level: 1,
+};
 
 function runReducer(run: Run, action: RunAction): Run {
   switch (action.type) {
@@ -34,66 +42,65 @@ export function GamePlayer({ game }: { game: Game }) {
   const [typedName, setTypedName] = useState<string | null>(null);
   const name = typedName ?? user?.name ?? "INVITADO";
 
-  // Engine integration for games with a registered motor (e.g., ROCAS)
-  const engineRef = useRef<GameEngine | null>(null);
+  const hasRealEngine = hasEngine(game.id);
+  const [engineState, setEngineState] =
+    useState<EngineState>(INITIAL_ENGINE_STATE);
+  const [finalScore, setFinalScore] = useState(0);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const dprRef = useRef<number>(1);
 
-  // Callbacks del motor - se conectan al engine cuando está listo
-  const engineCallbacks = useRef({
-    onState: (state: EngineState) => {
-      // Actualizar HUD reactivo solo cuando cambian campos relevantes
-      if (state.score !== run.score) dispatch({ type: "tick", points: state.score - run.score });
-      if (state.lives !== run.lives) dispatch({ type: "reset" }); // re-set para actualizar vidas
-      if (state.level !== Number(String(run.level).padStart(2, "0"))) dispatch({ type: "reset" });
-    },
-    onGameOver: (finalScore: number) => {
-      setOver(true);
-      // Guardar puntuación final antes de reset
-      dispatch({ type: "reset" });
-    },
-  });
+  const engineCallbacks = useMemo<EngineCallbacks>(
+    () => ({
+      onState: (state) => setEngineState(state),
+      onGameOver: (score) => {
+        setFinalScore(score);
+        setOver(true);
+      },
+    }),
+    [],
+  );
 
+  const engine = useGameEngine(game.id, canvasRef, engineCallbacks);
+
+  // Simulación de SPEC 01 para los juegos sin motor registrado.
   useEffect(() => {
-    if (!hasEngine(game.id)) {
-      // Branch de simulación para juegos sin motor (SPEC 01)
-      if (over || paused) return;
-      const t = setInterval(() => {
-        dispatch({ type: "tick", points: Math.floor(10 + Math.random() * 90) });
-      }, 220);
-      return () => clearInterval(t);
-    }
-
-    // Branch de motor para juegos con engine registrado
-    const engine = useGameEngine(game.id, canvasRef, engineCallbacks.current);
-    engineRef.current = engine;
-
-    // Limpiar intervalo de simulación cuando hay motor
-    return () => {
-      engineRef.current = null;
-    };
-  }, [hasEngine(game.id), over, paused, game.id]);
+    if (hasRealEngine || over || paused) return;
+    const t = setInterval(() => {
+      dispatch({ type: "tick", points: Math.floor(10 + Math.random() * 90) });
+    }, 220);
+    return () => clearInterval(t);
+  }, [hasRealEngine, over, paused]);
 
   const restart = () => {
     dispatch({ type: "reset" });
     setPaused(false);
     setOver(false);
     setSaved(false);
-    if (engineRef.current) {
-      engineRef.current.restart();
+    setFinalScore(0);
+    setEngineState(INITIAL_ENGINE_STATE);
+    engine?.restart();
+  };
+
+  const togglePause = () => {
+    if (engine) {
+      if (engineState.phase === "paused") engine.resume();
+      else engine.pause();
+    } else {
+      setPaused((p) => !p);
     }
   };
 
-  // Manejo de fase del motor
-  const phase = engineRef.current?.phase;
-  const engineLives = engineRef.current?.lives ?? run.lives;
-  const engineScore = engineRef.current?.score ?? run.score;
-  const engineLevel = engineRef.current?.level ?? Number(String(run.level).padStart(2, "0"));
+  const finish = () => {
+    if (engine) engine.end();
+    else setOver(true);
+  };
 
-  // HUD - usa estado del engine si está disponible, sino usa simulación
-  const displayScore = engineRef.current ? engineScore : run.score;
-  const displayLives = engineRef.current ? engineLives : run.lives;
-  const displayLevel = engineRef.current ? engineLevel : Number(String(run.level).padStart(2, "0"));
+  // HUD: estado del motor si lo hay, simulación si no.
+  const displayScore = hasRealEngine ? engineState.score : run.score;
+  const displayLives = hasRealEngine ? engineState.lives : run.lives;
+  const displayLevel = hasRealEngine ? engineState.level : run.level;
+  const isPaused = hasRealEngine ? engineState.phase === "paused" : paused;
+  const modalScore = hasRealEngine ? finalScore : run.score;
 
   return (
     <div className="av-player fade-in">
@@ -119,13 +126,27 @@ export function GamePlayer({ game }: { game: Game }) {
           </div>
         </div>
         <div className="hud-actions">
-          <button type="button" className="btn yellow" onClick={() => engineRef.current ? engineRef.current.pause() : setPaused((p) => !p)}>
-            {paused ? "REANUDAR" : "PAUSA"}
+          <button
+            type="button"
+            className="btn yellow"
+            onClick={(event) => {
+              event.currentTarget.blur();
+              togglePause();
+            }}
+          >
+            {isPaused ? "REANUDAR" : "PAUSA"}
           </button>
-          <button type="button" className="btn magenta" onClick={() => engineRef.current ? engineRef.current.end() : setOver(true)}>
+          <button
+            type="button"
+            className="btn magenta"
+            onClick={(event) => {
+              event.currentTarget.blur();
+              finish();
+            }}
+          >
             FIN
           </button>
-          <Link href={`/juegos/${game.id}`} className="btn ghost">
+          <Link href={`/games/${game.id}`} className="btn ghost">
             SALIR
           </Link>
         </div>
@@ -133,10 +154,10 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          {hasEngine(game.id) ? (
+          {hasRealEngine ? (
             <canvas
               ref={canvasRef}
-              className="cnv"
+              className="absolute inset-0 block h-full w-full"
               aria-hidden="true"
             />
           ) : (
@@ -151,26 +172,39 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
         <div className="crt-bottom">
           <span className="led">SEÑAL OK</span>
-          <span>{game.title} · CRT-83 · 60 HZ</span>
+          <span>
+            {game.title} · CRT-83 · 60 HZ
+          </span>
           <span>CARGA · 1MB</span>
         </div>
       </div>
 
       {over && (
         <div className="modal-bd">
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="game-over-title"
+          >
             <h2 id="game-over-title">FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
-            <div className="final">{run.score.toLocaleString("es-ES")}</div>
+            <div className="final">{modalScore.toLocaleString("es-ES")}</div>
             {!saved ? (
               <div className="input-row">
                 <input
                   value={name}
-                  onChange={(e) => setTypedName(e.target.value.toUpperCase().slice(0, 10))}
+                  onChange={(e) =>
+                    setTypedName(e.target.value.toUpperCase().slice(0, 10))
+                  }
                   placeholder="TUS INICIALES"
                   aria-label="Tus iniciales"
                 />
-                <button type="button" className="btn yellow" onClick={() => setSaved(true)}>
+                <button
+                  type="button"
+                  className="btn yellow"
+                  onClick={() => setSaved(true)}
+                >
                   GUARDAR PUNTUACIÓN
                 </button>
               </div>

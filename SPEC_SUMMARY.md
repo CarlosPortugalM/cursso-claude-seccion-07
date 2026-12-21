@@ -2,7 +2,7 @@ Spec 05 — ROCAS: primer juego real de la plataforma
 
 **Status:** Aprobado
 
-**Objective:** Portar a TypeScript el juego de `references/started-games/02-claude-asteroids-main/` y hacerlo jugable en `/juegos/rocas/jugar`, dentro del Reproductor existente, mediante un contrato genérico de motor de juego.
+**Objective:** Portar a TypeScript el juego de `references/started-games/02-claude-asteroids-main/` y hacerlo jugable en `/games/rocas/play`, dentro del Reproductor existente, mediante un contrato genérico de motor de juego.
 
 **Scope:**
 - Contrato genérico `GameEngine` en `games/types.ts`.
@@ -61,8 +61,8 @@ Spec 05 — ROCAS: primer juego real de la plataforma
 **Acceptance Criteria (selected key items):**
 - `npm run build` termina sin errores.
 - `npm run lint` y typecheck terminan sin errores.
-- La consola del navegador no muestra errores en `/juegos/rocas/jugar`.
-- Al entrar en `/juegos/rocas/jugar` se ve la pantalla de inicio con los controles y "PULSA ESPACIO PARA EMPEZAR".
+- La consola del navegador no muestra errores en `/games/rocas/play`.
+- Al entrar en `/games/rocas/play` se ve la pantalla de inicio con los controles y "PULSA ESPACIO PARA EMPEZAR".
 - Pulsar `Espacio` empieza la partida con 4 asteroides grandes y la nave cian en el centro.
 - `←` `→` rotan la nave, `↑` la propulsa, `Espacio` dispara. Las flechas y el espacio no hacen scroll.
 - Destruir un asteroide grande suma 20 puntos; mediano, 50; pequeño, 100.
@@ -79,9 +79,9 @@ Spec 05 — ROCAS: primer juego real de la plataforma
 - Cambiar de pestaña del navegador durante la partida la deja en "EN PAUSA" al volver.
 - Navegar a `/games` durante la partida y volver con "atrás" muestra la misma partida (misma puntuación) en "EN PAUSA".
 - Con la ruta oculta por `<Activity>`, el Performance panel no registra frames de rAF del motor.
-- `/juegos/caida/jugar` y los otros 6 juegos sin motor siguen con la simulación de SPEC 01.
+- `/games/caida/play` y los otros 6 juegos sin motor siguen con la simulación de SPEC 01.
 - El canvas ocupa toda la `.crt-screen`, mantiene 4:3 y sus trazos se ven nítidos en `devicePixelRatio` 2.
-- El detalle `/juegos/rocas` muestra la nueva descripción, sin la palabra "OVNIs".
+- El detalle `/games/rocas` muestra la nueva descripción, sin la palabra "OVNIs".
 - Ningún archivo de `games/` declara variables de módulo mutables (`let` a nivel de módulo).
 
 **Files modified so far (commits):**

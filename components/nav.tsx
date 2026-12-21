@@ -9,7 +9,7 @@ type Section = "inicio" | "biblioteca" | "salon" | "about" | "acceso";
 
 function sectionOf(pathname: string): Section | null {
   if (pathname === "/") return "inicio";
-  if (pathname === "/games" || pathname.startsWith("/juegos/")) return "biblioteca";
+  if (pathname === "/games" || pathname.startsWith("/games/")) return "biblioteca";
   if (pathname.startsWith("/salon")) return "salon";
   if (pathname.startsWith("/about")) return "about";
   if (pathname.startsWith("/acceso")) return "acceso";

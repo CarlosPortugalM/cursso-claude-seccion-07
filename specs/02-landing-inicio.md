@@ -77,7 +77,7 @@ Convenciones:
 | Nav "Biblioteca" | `/games` |
 | Hero "▶ EXPLORAR JUEGOS", "VER TODOS LOS JUEGOS →", "INSERTAR MONEDA →" | `/games` |
 | Hero "✦ CREAR CUENTA", Precios "EMPEZAR GRATIS →" | `/acceso?modo=crear` |
-| `mini-card` | `/juegos/[id]` |
+| `mini-card` | `/games/[id]` |
 | "VER SALÓN →" | `/salon` |
 | Botones "volver" de Detalle, Reproductor y Salón | `/games` |
 | `router.push` tras enviar `AuthForm` o entrar como INVITADO | `/games` |
@@ -85,7 +85,7 @@ Convenciones:
 Estado activo de la Nav:
 
 - "Inicio" solo en `/`.
-- "Biblioteca" en `/games`, `/juegos/*` y `/juegos/*/jugar`.
+- "Biblioteca" en `/games`, `/games/*` y `/games/*/play`.
 - "Salón de la Fama" en `/salon`, sin cambios.
 
 ## Archivos
@@ -105,7 +105,7 @@ Modificados:
 - `components/nav.tsx` (enlace Inicio, nuevas rutas y estado activo).
 - `components/auth-form.tsx` (pestaña inicial desde `?modo=crear`, destino `/games`).
 - `app/acceso/page.tsx` (`<Suspense>` alrededor de `AuthForm`).
-- `app/juegos/[id]/page.tsx`, `components/game-player.tsx`, `app/salon/page.tsx` (botones volver).
+- `app/games/[id]/page.tsx`, `components/game-player.tsx`, `app/salon/page.tsx` (botones volver).
 
 ## Plan de implementación
 
@@ -114,7 +114,7 @@ Modificados:
 3. Añadir el enlace "Inicio" a la Nav de escritorio y al panel móvil, con estado activo solo en `/`.
 4. Portar a `app/globals.css` las clases de la landing desde `references/home-about/styles.css`: `home*`, `hero-eyebrow`, `hero-scroll`, `silo`, `section-head`, `kicker`, `section-title`, `section-rule`, `feature-*`, `ft-*`, `mini-*`, `stat-*`, `stats-inner`, `activity-*`, `ac-*`, `ticker`, `tick-row`, `tk-*`, `top-*`, `tp-*`, `lb-link`, `pricing-*`, `price-card`, `pc-*`, `faq-*`, `final-*`, `reveal`, `btn.xl`, `pulse` y sus `@keyframes` y media queries. Omitir las que ya existan.
 5. Crear `components/home/data.ts` con las constantes, `silhouettes.tsx` e `icons.tsx`.
-6. Escribir `app/page.tsx`: hero, `// 01` y `// 02` (mini-cards con `<Link>` a `/juegos/[id]`).
+6. Escribir `app/page.tsx`: hero, `// 01` y `// 02` (mini-cards con `<Link>` a `/games/[id]`).
 7. Completar `app/page.tsx`: stats, `// 03`, `// 04` y CTA final.
 8. Crear `components/home/reveal.tsx` y montarlo en la landing. El efecto observa `.reveal`, añade `in` al intersectar (umbral 0.12) y hace `disconnect()` en el cleanup.
 9. `AuthForm`: leer `useSearchParams().get("modo")`; si vale `"crear"`, la pestaña inicial es `"up"`. Envolver `<AuthForm />` en `<Suspense>` en `app/acceso/page.tsx`. Los CTAs de la landing apuntan a `/acceso?modo=crear`.
@@ -128,13 +128,13 @@ Modificados:
 - [ ] `/` muestra 4 feature-cards, 6 mini-cards, 3 stats, 7 filas de últimas puntuaciones, 5 filas de top jugadores, la tarjeta de precio y 3 preguntas de FAQ.
 - [ ] El texto de la landing no contiene "Arkanoid", "Tetris" ni "Snake", y la primera stat dice "8+".
 - [ ] Las secciones con `.reveal` empiezan invisibles y aparecen al hacer scroll hasta ellas.
-- [ ] Clic en una mini-card lleva a `/juegos/<id>` de ese juego.
+- [ ] Clic en una mini-card lleva a `/games/<id>` de ese juego.
 - [ ] "▶ EXPLORAR JUEGOS", "VER TODOS LOS JUEGOS →" e "INSERTAR MONEDA →" llevan a `/games`.
 - [ ] "✦ CREAR CUENTA" y "EMPEZAR GRATIS →" llevan a `/acceso?modo=crear` con la pestaña CREAR CUENTA activa y el campo de correo visible.
 - [ ] `/acceso` sin parámetro sigue abriendo la pestaña INICIAR SESIÓN.
 - [ ] "VER SALÓN →" lleva a `/salon`.
 - [ ] `/games` muestra las 8 tarjetas con buscador y chips, igual que el antiguo `/`.
-- [ ] El enlace activo de la Nav es "Inicio" en `/`, "Biblioteca" en `/games`, `/juegos/*` y `/juegos/*/jugar`, y "Salón de la Fama" en `/salon`.
+- [ ] El enlace activo de la Nav es "Inicio" en `/`, "Biblioteca" en `/games`, `/games/*` y `/games/*/play`, y "Salón de la Fama" en `/salon`.
 - [ ] El panel móvil (< 900 px) muestra Inicio, Biblioteca y Salón de la Fama; elegir uno cierra el panel.
 - [ ] Los botones volver de Detalle, Reproductor (FIN → VOLVER AL VAULT) y Salón llevan a `/games`.
 - [ ] Iniciar sesión o entrar como INVITADO redirige a `/games`.

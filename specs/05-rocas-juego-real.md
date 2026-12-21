@@ -3,7 +3,7 @@
 > **Estado:** Aprobado.
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-21
-> **Objetivo:** Portar a TypeScript el juego de `references/started-games/02-claude-asteroids-main/` y hacerlo jugable en `/juegos/rocas/jugar`, dentro del Reproductor existente, mediante un contrato genérico de motor de juego.
+> **Objetivo:** Portar a TypeScript el juego de `references/started-games/02-claude-asteroids-main/` y hacerlo jugable en `/games/rocas/play`, dentro del Reproductor existente, mediante un contrato genérico de motor de juego.
 
 ## Por qué existe este spec
 
@@ -181,7 +181,7 @@ No se modifica `app/globals.css`. El canvas usa utilidades Tailwind (`absolute i
    - Overlay de inicio en fase `ready`: título ROCAS, controles y "PULSA ESPACIO PARA EMPEZAR".
    - Overlay "EN PAUSA" en fase `paused`, con el texto "PULSA REANUDAR O P PARA CONTINUAR".
    - `onGameOver` abre el modal.
-     La rama de simulación queda intacta para los otros 7 juegos. Verificación: ROCAS se juega en `/juegos/rocas/jugar` y `/juegos/caida/jugar` sigue simulado.
+     La rama de simulación queda intacta para los otros 7 juegos. Verificación: ROCAS se juega en `/games/rocas/play` y `/games/caida/play` sigue simulado.
 6. Conectar los botones en la rama con motor:
    - PAUSA/REANUDAR llama a `pause()`/`resume()`. Su texto sale de la fase.
    - FIN llama a `end()`.
@@ -193,8 +193,8 @@ No se modifica `app/globals.css`. El canvas usa utilidades Tailwind (`absolute i
 
 - [ ] `npm run build` termina sin errores.
 - [ ] `npm run lint` y `npx next typegen && npx tsc --noEmit` terminan sin errores.
-- [ ] La consola del navegador no muestra errores ni avisos de hidratación en `/juegos/rocas/jugar`.
-- [ ] Al entrar en `/juegos/rocas/jugar` se ve la pantalla de inicio con los controles y "PULSA ESPACIO PARA EMPEZAR". Los asteroides no se mueven y el HUD muestra puntuación 0, 3 vidas y nivel 01.
+- [ ] La consola del navegador no muestra errores ni avisos de hidratación en `/games/rocas/play`.
+- [ ] Al entrar en `/games/rocas/play` se ve la pantalla de inicio con los controles y "PULSA ESPACIO PARA EMPEZAR". Los asteroides no se mueven y el HUD muestra puntuación 0, 3 vidas y nivel 01.
 - [ ] Pulsar `Espacio` empieza la partida con 4 asteroides grandes y la nave cian en el centro, parpadeando.
 - [ ] `←` `→` rotan la nave, `↑` la propulsa con llama magenta y `Espacio` dispara. Las flechas y el espacio no hacen scroll en la página.
 - [ ] Destruir un asteroide grande suma 20 puntos en el HUD de React; uno mediano, 50; uno pequeño, 100.
@@ -211,10 +211,10 @@ No se modifica `app/globals.css`. El canvas usa utilidades Tailwind (`absolute i
 - [ ] Cambiar de pestaña del navegador durante la partida la deja en "EN PAUSA" al volver.
 - [ ] Navegar a `/games` durante la partida y volver con "atrás" muestra la misma partida (misma puntuación) en "EN PAUSA".
 - [ ] Con la ruta oculta por `<Activity>`, el Performance panel de DevTools no registra frames de rAF del motor y pulsar `Espacio` en `/games` no altera la partida oculta.
-- [ ] `/juegos/caida/jugar` y los otros 6 juegos sin motor siguen con la simulación de SPEC 01.
-- [ ] El bundle JavaScript de `/juegos/caida/jugar` no descarga el chunk de `games/rocas/engine.ts`. Se comprueba en la pestaña Network.
+- [ ] `/games/caida/play` y los otros 6 juegos sin motor siguen con la simulación de SPEC 01.
+- [ ] El bundle JavaScript de `/games/caida/play` no descarga el chunk de `games/rocas/engine.ts`. Se comprueba en la pestaña Network.
 - [ ] El canvas ocupa toda la `.crt-screen`, mantiene 4:3 y sus trazos se ven nítidos en una pantalla con `devicePixelRatio` 2.
-- [ ] El detalle `/juegos/rocas` muestra la nueva descripción, sin la palabra "OVNIs".
+- [ ] El detalle `/games/rocas` muestra la nueva descripción, sin la palabra "OVNIs".
 - [ ] Ningún archivo de `games/` declara variables de módulo mutables (`let` a nivel de módulo).
 
 ## Decisiones

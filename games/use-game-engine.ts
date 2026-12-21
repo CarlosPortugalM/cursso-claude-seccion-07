@@ -1,57 +1,80 @@
-// Re-export hasEngine from registry so consumers can check if a game has a motor
-export { hasEngine } from "./registry";
+"use client";
 
-// Types already exported from ./types can be re-exported here if needed
-export type { EnginePhase, EngineState, EngineCallbacks, GameEngine, CreateEngine } from "./types";
-
-// Hook function - exported so consumers can use it
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { loadEngine } from "./registry";
-import type { EngineCallbacks } from "./types";
-import { RefObject } from "react";
+import type { EngineCallbacks, GameEngine } from "./types";
 
+/**
+ * Carga el motor del juego (si lo tiene) y lo conecta al canvas.
+ *
+ * El motor se crea una sola vez por montaje y vive en un `ref`, de modo que
+ * `<Activity>` pueda ocultar y volver a mostrar la ruta sin perder la partida:
+ * el efecto solo vuelve a llamar a `attach()` y el cleanup llama a `detach()`.
+ */
 export function useGameEngine(
   id: string,
   canvasRef: RefObject<HTMLCanvasElement | null>,
   callbacks: EngineCallbacks,
 ): GameEngine | null {
+  // Los callbacks se leen desde un ref para no recrear el motor en cada render.
+  const callbacksRef = useRef(callbacks);
   const engineRef = useRef<GameEngine | null>(null);
-  const cancelled = useRef<boolean>(false);
+  const engineIdRef = useRef<string | null>(null);
+  // Espejo del ref para que el consumidor reciba un re-render cuando el motor
+  // termina de cargar.
+  const [engine, setEngine] = useState<GameEngine | null>(null);
 
   useEffect(() => {
-    cancelled.current = false;
+    callbacksRef.current = callbacks;
+  });
 
-    let mounted = true;
-
-    if (!hasEngine(id)) {
-      if (mounted) callbacks.onState({ phase: "ready", score: 0, lives: 3, level: 1 });
-      return;
+  useEffect(() => {
+    // Si cambia el id, el motor anterior ya no sirve.
+    if (engineIdRef.current !== id) {
+      engineRef.current?.detach();
+      engineRef.current = null;
+      engineIdRef.current = id;
+      setEngine(null);
     }
 
-    loadEngine(id).then((createEngine) => {
-      if (cancelled.current || !mounted) return;
+    let cancelled = false;
 
-      const engine: GameEngine = createEngine(callbacks);
+    const connect = (target: GameEngine) => {
+      const canvas = canvasRef.current;
+      if (!cancelled && canvas) target.attach(canvas);
+    };
 
-      if (canvasRef.current) {
-        engine.attach(canvasRef.current);
+    const current = engineRef.current;
+    if (current) {
+      // Vuelta desde <Activity>: se conserva el motor y solo se reconecta.
+      connect(current);
+    } else {
+      const loading = loadEngine(id);
+      if (loading) {
+        loading
+          .then((createEngine) => {
+            // El cleanup pudo ejecutarse antes de que terminara el import().
+            if (cancelled || engineRef.current) return;
+            const created = createEngine({
+              onState: (state) => callbacksRef.current.onState(state),
+              onGameOver: (score) => callbacksRef.current.onGameOver(score),
+            });
+            engineRef.current = created;
+            setEngine(created);
+            connect(created);
+          })
+          .catch((error: unknown) => {
+            console.error(`No se pudo cargar el motor del juego "${id}".`, error);
+          });
       }
-
-      engineRef.current = engine;
-
-      return () => {
-        cancelled.current = true;
-        if (engine) {
-          engine.detach();
-        }
-        engineRef.current = null;
-      };
-    });
+    }
 
     return () => {
-      cancelled.current = true;
+      cancelled = true;
+      engineRef.current?.detach();
     };
-  }, [id, canvasRef, callbacks]);
+  }, [id, canvasRef]);
 
-  return engineRef.current ?? null;
+  return engine;
 }
