@@ -1,12 +1,20 @@
 import Link from "next/link";
-import { FAQ, FEATURES, HOME_STATS, RECENT_SCORES, TOP_PLAYERS } from "@/components/home/data";
+import { FAQ, FEATURES, HOME_STATS } from "@/components/home/data";
 import { FeatureIcon } from "@/components/home/icons";
 import { Reveal } from "@/components/home/reveal";
 import { FloatingSilhouettes } from "@/components/home/silhouettes";
+import { ScoreStatus } from "@/components/score-status";
 import { getGames } from "@/lib/data/games";
+import { getRecentScores, getTopPlayersToday } from "@/lib/data/scores";
 
 export default async function Home() {
-  const games = await getGames();
+  const [games, recentResult, topResult] = await Promise.all([
+    getGames(),
+    getRecentScores(),
+    getTopPlayersToday(),
+  ]);
+
+  const gameById = new Map(games.map((g) => [g.id, g]));
 
   return (
     <div className="home fade-in">
@@ -118,14 +126,29 @@ export default async function Home() {
               <div className="ac-title pixel">▸ ÚLTIMAS PUNTUACIONES</div>
             </div>
             <div className="ticker">
-              {RECENT_SCORES.map((r, i) => (
-                <div key={r.player + r.game} className="tick-row" style={{ animationDelay: i * 60 + "ms" }}>
-                  <span className={"tk-p neon-" + r.color}>{r.player}</span>
-                  <span className="tk-mid">▸ {r.game}</span>
-                  <span className="tk-s">+{r.score.toLocaleString("es-ES")}</span>
-                  <span className="tk-t">{r.ago}</span>
-                </div>
-              ))}
+              {!recentResult.ok ? (
+                <ScoreStatus kind="signal" />
+              ) : recentResult.data.length === 0 ? (
+                <ScoreStatus kind="recent-empty" />
+              ) : (
+                recentResult.data.map((r, i) => {
+                  const game = gameById.get(r.gameId);
+                  return (
+                    <div
+                      key={r.id}
+                      className="tick-row"
+                      style={{ animationDelay: i * 60 + "ms" }}
+                    >
+                      <span className={"tk-p neon-" + (game?.color ?? "cyan")}>
+                        {r.name}
+                      </span>
+                      <span className="tk-mid">▸ {game?.title ?? r.gameId}</span>
+                      <span className="tk-s">+{r.score.toLocaleString("es-ES")}</span>
+                      <span className="tk-t">{r.ago}</span>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -137,19 +160,25 @@ export default async function Home() {
               </Link>
             </div>
             <div className="top-list">
-              {TOP_PLAYERS.map((r, i) => (
-                <div
-                  key={r.rank}
-                  className={"top-row" + (i === 0 ? " top1" : i === 1 ? " top2" : i === 2 ? " top3" : "")}
-                >
-                  <span className="tp-rk">#{String(r.rank).padStart(2, "0")}</span>
-                  <span className="tp-bar">
-                    <span className="tp-fill" style={{ width: 100 - i * 16 + "%" }} />
-                  </span>
-                  <span className="tp-p">{r.player}</span>
-                  <span className="tp-s">{r.score.toLocaleString("es-ES")}</span>
-                </div>
-              ))}
+              {!topResult.ok ? (
+                <ScoreStatus kind="signal" />
+              ) : topResult.data.length === 0 ? (
+                <ScoreStatus kind="recent-empty" />
+              ) : (
+                topResult.data.map((r, i) => (
+                  <div
+                    key={r.name}
+                    className={"top-row" + (i === 0 ? " top1" : i === 1 ? " top2" : i === 2 ? " top3" : "")}
+                  >
+                    <span className="tp-rk">#{String(r.rank).padStart(2, "0")}</span>
+                    <span className="tp-bar">
+                      <span className="tp-fill" style={{ width: 100 - i * 16 + "%" }} />
+                    </span>
+                    <span className="tp-p">{r.name}</span>
+                    <span className="tp-s">{r.score.toLocaleString("es-ES")}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
