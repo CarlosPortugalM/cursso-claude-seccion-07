@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { GAMES, seededScores, type Game } from "@/lib/games";
+import { seededScores, type Game } from "@/lib/games";
 import { useUser } from "@/lib/user";
 
 const TOP_CLASS = [" top1", " top2", " top3"];
@@ -9,10 +9,10 @@ const TOP_CLASS = [" top1", " top2", " top3"];
 const fmt = (n: number) => n.toLocaleString("es-ES");
 
 /** Pestañas por juego. Sin `activeId` (fallback de carga) ninguna queda marcada. */
-export function HallTabs({ activeId }: { activeId?: string }) {
+export function HallTabs({ games, activeId }: { games: Game[]; activeId?: string }) {
   return (
     <div className="hall-tabs">
-      {GAMES.map((g) => (
+      {games.map((g) => (
         <Link
           key={g.id}
           href={`/salon?juego=${g.id}`}
@@ -27,7 +27,7 @@ export function HallTabs({ activeId }: { activeId?: string }) {
   );
 }
 
-export function HallOfFame({ game }: { game: Game }) {
+export function HallOfFame({ game, games }: { game: Game; games: Game[] }) {
   const user = useUser();
   const rows = seededScores(game.id.length * 23 + 7, 12);
   const youRank = 8 + (game.id.length % 4);
@@ -35,7 +35,7 @@ export function HallOfFame({ game }: { game: Game }) {
 
   return (
     <>
-      <HallTabs activeId={game.id} />
+      <HallTabs games={games} activeId={game.id} />
 
       <div className="podium">
         <div className="podium-slot silver">

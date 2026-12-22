@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GAMES, getGame, seededScores } from "@/lib/games";
+import { seededScores } from "@/lib/games";
+import { getGame, getGames } from "@/lib/data/games";
 
 // La página depende entera del id y debe responder 404 real a ids inexistentes:
 // con <Suspense>, notFound() llegaría tras empezar el streaming y el estado sería 200.
 export const instant = false;
 
-export function generateStaticParams() {
-  return GAMES.map((g) => ({ id: g.id }));
+export async function generateStaticParams() {
+  const games = await getGames();
+  return games.map((g) => ({ id: g.id }));
 }
 
 const TOP_CLASS = [" top1", " top2", " top3"];
 
 export default async function GameDetailPage({ params }: PageProps<"/games/[id]">) {
   const { id } = await params;
-  const game = getGame(id);
+  const game = await getGame(id);
   if (!game) notFound();
 
   const scores = seededScores(id.length * 17 + 3, 10);

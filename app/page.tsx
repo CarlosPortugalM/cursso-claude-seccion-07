@@ -3,9 +3,11 @@ import { FAQ, FEATURES, HOME_STATS, RECENT_SCORES, TOP_PLAYERS } from "@/compone
 import { FeatureIcon } from "@/components/home/icons";
 import { Reveal } from "@/components/home/reveal";
 import { FloatingSilhouettes } from "@/components/home/silhouettes";
-import { GAMES } from "@/lib/games";
+import { getGames } from "@/lib/data/games";
 
-export default function Home() {
+export default async function Home() {
+  const games = await getGames();
+
   return (
     <div className="home fade-in">
       <Reveal />
@@ -71,7 +73,7 @@ export default function Home() {
           <div className="section-rule" />
         </div>
         <div className="mini-rail">
-          {GAMES.slice(0, 6).map((g) => (
+          {games.slice(0, 6).map((g) => (
             <Link key={g.id} href={`/games/${g.id}`} className="mini-card">
               <div className="mini-cover">
                 <div className={"cover-bg " + g.cover} />
