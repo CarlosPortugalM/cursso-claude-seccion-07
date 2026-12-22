@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ScoreStatus } from "@/components/score-status";
+import { YourBest } from "@/components/your-best";
 import { hasEngine } from "@/games/registry";
 import type { Game } from "@/lib/games";
 import type { LeaderboardRow, ScoresResult } from "@/lib/scores";
@@ -99,6 +100,11 @@ export function HallOfFame({
                 <div className="dt">{r.date}</div>
               </div>
             ))}
+            <YourBest
+              gameId={game.id}
+              gameTitle={game.title}
+              delayMs={rows.length * 50 + 50}
+            />
           </div>
         </>
       )}

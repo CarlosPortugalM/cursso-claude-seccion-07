@@ -38,6 +38,12 @@ export type SaveScoreResult =
   | { status: "invalid"; field: "name" | "score" | "game" | "run" }
   | { status: "failed" };
 
+/** Respuesta de `GET /api/best` (siempre con `Cache-Control: no-store`). */
+export type BestResponse =
+  | { ok: true; best: LeaderboardRow | null } // 200
+  | { ok: false; error: "INVALID_PARAMS" } // 400
+  | { ok: false; error: "SCORES_UNAVAILABLE" }; // 503
+
 /** `trim` + mayúsculas. No valida: pasa el resultado por `isValidPlayerName`. */
 export function normalizePlayerName(raw: string): string {
   return raw.trim().toUpperCase();
