@@ -42,24 +42,17 @@ export async function getGames(): Promise<Game[]> {
 
   cacheLife("hours");
 
-  // SPEC 06 paso 4: `best` y `plays` siguen viniendo de `GAMES` hasta que las
-  // cifras se calculen desde `scores` (paso 6). El cast de `cat`/`color` solo
-  // estrecha el tipo: la tabla tiene `check` para ambos.
-  return data.map((g) => {
-    const local = GAMES.find((game) => game.id === g.id);
-
-    return {
-      id: g.id,
-      title: g.title,
-      short: g.short,
-      long: g.long,
-      cat: g.cat as Category,
-      cover: g.cover,
-      color: g.color as GameColor,
-      best: local?.best ?? 0,
-      plays: local?.plays ?? "—",
-    };
-  });
+  // El cast de `cat`/`color` solo estrecha el tipo: la tabla tiene `check`
+  // para ambos.
+  return data.map((g) => ({
+    id: g.id,
+    title: g.title,
+    short: g.short,
+    long: g.long,
+    cat: g.cat as Category,
+    cover: g.cover,
+    color: g.color as GameColor,
+  }));
 }
 
 /** Un juego del catálogo, o `undefined` si el id no existe. */

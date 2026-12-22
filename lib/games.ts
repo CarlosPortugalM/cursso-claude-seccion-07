@@ -9,8 +9,6 @@ export type Game = {
   cat: Category;
   cover: string;
   color: GameColor;
-  best: number;
-  plays: string;
 };
 
 export type ScoreRow = { rank: number; name: string; score: number; date: string };
@@ -24,8 +22,6 @@ export const GAMES: Game[] = [
     cat: "ARCADE",
     cover: "cover-bricks",
     color: "cyan",
-    best: 28450,
-    plays: "12.4K",
   },
   {
     id: "caida",
@@ -35,8 +31,6 @@ export const GAMES: Game[] = [
     cat: "PUZZLE",
     cover: "cover-tetro",
     color: "magenta",
-    best: 184220,
-    plays: "31.8K",
   },
   {
     id: "serpentina",
@@ -46,8 +40,6 @@ export const GAMES: Game[] = [
     cat: "ARCADE",
     cover: "cover-snake",
     color: "green",
-    best: 7820,
-    plays: "9.1K",
   },
   {
     id: "gloton",
@@ -57,8 +49,6 @@ export const GAMES: Game[] = [
     cat: "ARCADE",
     cover: "cover-glot",
     color: "yellow",
-    best: 96400,
-    plays: "27.2K",
   },
   {
     id: "invasores",
@@ -68,8 +58,6 @@ export const GAMES: Game[] = [
     cat: "SHOOTER",
     cover: "cover-invaders",
     color: "green",
-    best: 54190,
-    plays: "18.0K",
   },
   {
     id: "rocas",
@@ -79,8 +67,6 @@ export const GAMES: Game[] = [
     cat: "SHOOTER",
     cover: "cover-rocas",
     color: "yellow",
-    best: 41200,
-    plays: "15.6K",
   },
   {
     id: "ranaria",
@@ -90,8 +76,6 @@ export const GAMES: Game[] = [
     cat: "ARCADE",
     cover: "cover-rana",
     color: "green",
-    best: 18900,
-    plays: "6.4K",
   },
   {
     id: "duelo-pixel",
@@ -101,8 +85,6 @@ export const GAMES: Game[] = [
     cat: "VERSUS",
     cover: "cover-duelo",
     color: "cyan",
-    best: 24,
-    plays: "4.2K",
   },
 ];
 

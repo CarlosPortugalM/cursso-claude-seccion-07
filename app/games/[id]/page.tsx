@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { seededScores } from "@/lib/games";
+import { ScoreStatus } from "@/components/score-status";
+import { hasEngine } from "@/games/registry";
 import { getGame, getGames } from "@/lib/data/games";
+import { getGameStats, getLeaderboard } from "@/lib/data/scores";
 
 // La página depende entera del id y debe responder 404 real a ids inexistentes:
 // con <Suspense>, notFound() llegaría tras empezar el streaming y el estado sería 200.
@@ -13,13 +15,20 @@ export async function generateStaticParams() {
 }
 
 const TOP_CLASS = [" top1", " top2", " top3"];
+const LEADERBOARD_LIMIT = 10;
 
 export default async function GameDetailPage({ params }: PageProps<"/games/[id]">) {
   const { id } = await params;
   const game = await getGame(id);
   if (!game) notFound();
 
-  const scores = seededScores(id.length * 17 + 3, 10);
+  const [statsResult, leaderboard] = await Promise.all([
+    getGameStats(),
+    getLeaderboard(game.id, LEADERBOARD_LIMIT),
+  ]);
+
+  const stats = statsResult.ok ? statsResult.data[game.id] : undefined;
+  const hasRealEngine = hasEngine(game.id);
 
   return (
     <div className="av-detail fade-in">
@@ -39,7 +48,9 @@ export default async function GameDetailPage({ params }: PageProps<"/games/[id]"
           <div className="stat-strip">
             <div>
               <div className="l">Partidas</div>
-              <div className="v">{game.plays}</div>
+              <div className="v">
+                {stats ? stats.plays.toLocaleString("es-ES") : "—"}
+              </div>
             </div>
             <div>
               <div className="l">Mejor global</div>
@@ -48,7 +59,7 @@ export default async function GameDetailPage({ params }: PageProps<"/games/[id]"
                 className="v"
                 style={{ color: "var(--magenta)", textShadow: "0 0 6px rgba(255,0,110,0.5)" }}
               >
-                {game.best.toLocaleString("es-ES")}
+                {stats ? stats.best.toLocaleString("es-ES") : "—"}
               </div>
             </div>
             <div>
@@ -75,16 +86,22 @@ export default async function GameDetailPage({ params }: PageProps<"/games/[id]"
       <aside>
         <div className="leaderboard">
           <h3>MEJORES PUNTUACIONES</h3>
-          {scores.map((r, i) => (
-            <div key={r.name} className={"lb-row" + (TOP_CLASS[i] ?? "")}>
-              <div className="rk">#{String(r.rank).padStart(2, "0")}</div>
-              <div className="pl">
-                {r.name}
-                <div className="text-[10px] tracking-widest text-ink-faint">{r.date}</div>
+          {!leaderboard.ok ? (
+            <ScoreStatus kind="unavailable" />
+          ) : leaderboard.data.length === 0 ? (
+            <ScoreStatus kind={hasRealEngine ? "empty" : "no-engine"} />
+          ) : (
+            leaderboard.data.map((r, i) => (
+              <div key={r.name} className={"lb-row" + (TOP_CLASS[i] ?? "")}>
+                <div className="rk">#{String(r.rank).padStart(2, "0")}</div>
+                <div className="pl">
+                  {r.name}
+                  <div className="text-[10px] tracking-widest text-ink-faint">{r.date}</div>
+                </div>
+                <div className="sc">{r.score.toLocaleString("es-ES")}</div>
               </div>
-              <div className="sc">{r.score.toLocaleString("es-ES")}</div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </aside>
     </div>

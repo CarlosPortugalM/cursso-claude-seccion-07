@@ -1,8 +1,9 @@
 import { Library } from "@/components/library";
 import { getGames } from "@/lib/data/games";
+import { getGameStats } from "@/lib/data/scores";
 
 export default async function GamesPage() {
-  const games = await getGames();
+  const [games, statsResult] = await Promise.all([getGames(), getGameStats()]);
 
   return (
     <div className="fade-in">
@@ -13,7 +14,7 @@ export default async function GamesPage() {
         </div>
       </section>
 
-      <Library games={games} />
+      <Library games={games} stats={statsResult.ok ? statsResult.data : {}} />
     </div>
   );
 }
