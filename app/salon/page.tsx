@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { HallOfFame, HallTabs } from "@/components/hall-of-fame";
+import { hasEngine } from "@/games/registry";
 import { getGame, getGames } from "@/lib/data/games";
+import { getLeaderboard } from "@/lib/data/scores";
 import type { Game } from "@/lib/games";
+
+const HALL_LIMIT = 12;
 
 export default async function SalonPage({ searchParams }: PageProps<"/salon">) {
   const games = await getGames();
@@ -34,8 +38,15 @@ async function SelectedHall({
 }: Pick<PageProps<"/salon">, "searchParams"> & { games: Game[] }) {
   const { juego } = await searchParams;
   const id = Array.isArray(juego) ? juego[0] : juego;
-  const game = (id ? await getGame(id) : undefined) ?? games[0];
-  return <HallOfFame game={game} games={games} />;
+  const game = (id ? await getGame(id) : undefined) ?? firstGameWithEngine(games);
+  const leaderboard = await getLeaderboard(game.id, HALL_LIMIT);
+
+  return <HallOfFame game={game} games={games} leaderboard={leaderboard} />;
+}
+
+/** Sin `?juego=` (o con un id desconocido) el Salón abre el primer juego con motor. */
+function firstGameWithEngine(games: Game[]): Game {
+  return games.find((g) => hasEngine(g.id)) ?? games[0];
 }
 
 function HallFallback({ games }: { games: Game[] }) {
