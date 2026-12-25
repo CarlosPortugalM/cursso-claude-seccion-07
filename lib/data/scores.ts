@@ -13,8 +13,9 @@ import { createPublicClient, QUERY_TIMEOUT_MS } from "@/lib/supabase/public";
  * Si Supabase falla o no está configurado se cachea poco tiempo para volver a
  * preguntar en cuanto vuelva el servicio. Es también la vida de las lecturas
  * que dependen del reloj (`getRecentScores`, `getTopPlayersToday`).
+ * `stale` no puede bajar de 300: Next dejaría la lectura fuera del App Shell.
  */
-const SHORT_LIFE = { stale: 30, revalidate: 60, expire: 300 };
+const SHORT_LIFE = { stale: 300, revalidate: 60, expire: 300 };
 
 /** `DD/MM/YYYY` en UTC. */
 function formatUTCDate(iso: string): string {

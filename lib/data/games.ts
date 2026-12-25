@@ -7,7 +7,7 @@ import { createPublicClient, QUERY_TIMEOUT_MS } from "@/lib/supabase/public";
  * Si Supabase falla o no está configurado, el respaldo se cachea poco tiempo
  * para volver a preguntar en cuanto vuelva el servicio.
  */
-const FALLBACK_LIFE = { stale: 30, revalidate: 60, expire: 300 };
+const FALLBACK_LIFE = { stale: 300, revalidate: 60, expire: 300 };
 
 /**
  * Catálogo de juegos leído de la tabla `games`.

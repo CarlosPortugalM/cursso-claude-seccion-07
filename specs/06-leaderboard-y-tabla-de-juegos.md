@@ -185,15 +185,16 @@ export async function getPlayerBest(
 
 ### Convenciones de caché
 
-| Lectura                                 | Etiqueta | `cacheLife` si funciona                      |
-| --------------------------------------- | -------- | -------------------------------------------- |
-| `getGames`                              | `games`  | `"hours"`                                    |
-| `getLeaderboard`, `getGameStats`        | `scores` | `"hours"`                                    |
-| `getRecentScores`, `getTopPlayersToday` | `scores` | `{ stale: 30, revalidate: 60, expire: 300 }` |
-| Cualquiera de ellas, si Supabase falla  | la suya  | `{ stale: 30, revalidate: 60, expire: 300 }` |
-| `getPlayerBest`                         | —        | Sin caché                                    |
+| Lectura                                 | Etiqueta | `cacheLife` si funciona                       |
+| --------------------------------------- | -------- | --------------------------------------------- |
+| `getGames`                              | `games`  | `"hours"`                                     |
+| `getLeaderboard`, `getGameStats`        | `scores` | `"hours"`                                     |
+| `getRecentScores`, `getTopPlayersToday` | `scores` | `{ stale: 300, revalidate: 60, expire: 300 }` |
+| Cualquiera de ellas, si Supabase falla  | la suya  | `{ stale: 300, revalidate: 60, expire: 300 }` |
+| `getPlayerBest`                         | —        | Sin caché                                     |
 
 - `expire: 300` es el mínimo que Next incluye en el prerender. Un valor menor obligaría a usar `<Suspense>`.
+- `stale: 300` es el mínimo que Next incluye en el App Shell. Con un valor menor, `next dev` muestra un error de consola en `/`.
 - Las funciones con `"use cache"` no lanzan errores: devuelven `{ ok: false }` o el catálogo de respaldo.
 - El cliente que usan no puede leer `cookies()`. Por eso existe `lib/supabase/public.ts`.
 - Cada consulta tiene un timeout de 3000 ms con `AbortSignal.timeout`.
