@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from "react";
+import { saveScore } from "@/app/games/actions";
 import type { Game } from "@/lib/games";
+import { createRunId, isValidPlayerName, normalizePlayerName } from "@/lib/scores";
 import { useUser } from "@/lib/user";
 import { hasEngine } from "@/games/registry";
 import { useGameEngine } from "@/games/use-game-engine";
@@ -38,9 +40,18 @@ export function GamePlayer({ game }: { game: Game }) {
   const [run, dispatch] = useReducer(runReducer, INITIAL_RUN);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [typedName, setTypedName] = useState<string | null>(null);
-  const name = typedName ?? user?.name ?? "INVITADO";
+  const [runId, setRunId] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<
+    "idle" | "saving" | "saved" | "failed"
+  >("idle");
+
+  // El HUD no sigue lo que se escribe en el modal: muestra la sesión o INVITADO.
+  const hudName = user?.name ?? "INVITADO";
+  const accountName = user ? normalizePlayerName(user.name) : "";
+  const defaultName = isValidPlayerName(accountName) ? accountName : "";
+  const nameValue = nameDraft ?? defaultName;
 
   const hasRealEngine = hasEngine(game.id);
   const [engineState, setEngineState] =
@@ -54,6 +65,7 @@ export function GamePlayer({ game }: { game: Game }) {
       onState: (state) => setEngineState(state),
       onGameOver: (score) => {
         setFinalScore(score);
+        setRunId(createRunId());
         setOver(true);
       },
     }),
@@ -75,7 +87,10 @@ export function GamePlayer({ game }: { game: Game }) {
     dispatch({ type: "reset" });
     setPaused(false);
     setOver(false);
-    setSaved(false);
+    setRunId(null);
+    setNameDraft(null);
+    setNameError(null);
+    setSaveStatus("idle");
     setFinalScore(0);
     setEngineState(INITIAL_ENGINE_STATE);
     engine?.restart();
@@ -109,6 +124,54 @@ export function GamePlayer({ game }: { game: Game }) {
   const isPaused = hasRealEngine ? engineState.phase === "paused" : paused;
   const modalScore = hasRealEngine ? finalScore : run.score;
 
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saveStatus === "saving" || saveStatus === "saved") return;
+
+    const normalized = normalizePlayerName(nameValue);
+
+    if (!isValidPlayerName(normalized)) {
+      setNameError(
+        normalized === "INVITADO"
+          ? "ELIGE UN NOMBRE PROPIO"
+          : "USA DE 3 A 10 CARACTERES: A-Z, 0-9 Y _",
+      );
+      return;
+    }
+
+    setNameError(null);
+
+    // Sin runId no hay partida terminada que guardar; el formulario solo se
+    // muestra tras `onGameOver`, que es quien lo genera.
+    if (!runId) return;
+
+    setSaveStatus("saving");
+
+    try {
+      const result = await saveScore({
+        runId,
+        gameId: game.id,
+        name: normalized,
+        score: modalScore,
+      });
+
+      if (result.status === "saved") {
+        setSaveStatus("saved");
+      } else if (result.status === "invalid" && result.field === "name") {
+        setSaveStatus("idle");
+        setNameError(
+          normalized === "INVITADO"
+            ? "ELIGE UN NOMBRE PROPIO"
+            : "USA DE 3 A 10 CARACTERES: A-Z, 0-9 Y _",
+        );
+      } else {
+        setSaveStatus("failed");
+      }
+    } catch {
+      setSaveStatus("failed");
+    }
+  };
+
   return (
     <div className="av-player fade-in">
       <div className="player-hud">
@@ -116,7 +179,7 @@ export function GamePlayer({ game }: { game: Game }) {
           <div className="hud-stat">
             <div className="l">Jugador</div>
             <div className="v" style={{ color: "var(--ink)" }}>
-              {name}
+              {hudName}
             </div>
           </div>
           <div className="hud-stat">
@@ -230,26 +293,50 @@ export function GamePlayer({ game }: { game: Game }) {
             <h2 id="game-over-title">FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{modalScore.toLocaleString("es-ES")}</div>
-            {!saved ? (
-              <div className="input-row">
-                <input
-                  value={name}
-                  onChange={(e) =>
-                    setTypedName(e.target.value.toUpperCase().slice(0, 10))
-                  }
-                  placeholder="TUS INICIALES"
-                  aria-label="Tus iniciales"
-                />
-                <button
-                  type="button"
-                  className="btn yellow"
-                  onClick={() => setSaved(true)}
-                >
-                  GUARDAR PUNTUACIÓN
-                </button>
-              </div>
-            ) : (
+            {!hasRealEngine ? (
+              <p className="pixel mt-5 text-[10px] leading-relaxed tracking-[0.14em] text-ink-dim">
+                ESTE JUEGO AÚN NO GUARDA PUNTUACIONES
+              </p>
+            ) : modalScore < 1 ? (
+              <p className="pixel mt-5 text-[10px] leading-relaxed tracking-[0.14em] text-ink-dim">
+                CONSIGUE AL MENOS 1 PUNTO PARA GUARDAR
+              </p>
+            ) : saveStatus === "saved" ? (
               <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
+            ) : (
+              <form onSubmit={handleSave} noValidate>
+                <div className="input-row">
+                  <input
+                    value={nameValue}
+                    onChange={(e) => {
+                      setNameDraft(e.target.value.toUpperCase().slice(0, 10));
+                      if (nameError) setNameError(null);
+                    }}
+                    placeholder="TUS INICIALES"
+                    aria-label="Tu nombre para el ranking"
+                    aria-invalid={nameError ? true : undefined}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="submit"
+                    className="btn yellow disabled:opacity-60"
+                    disabled={saveStatus === "saving"}
+                  >
+                    {saveStatus === "saving" ? "GUARDANDO…" : "GUARDAR PUNTUACIÓN"}
+                  </button>
+                </div>
+                {nameError && (
+                  <div className="field-error text-left" role="alert">
+                    {nameError}
+                  </div>
+                )}
+                {saveStatus === "failed" && (
+                  <div className="field-error" role="alert">
+                    NO SE PUDO GUARDAR. INTÉNTALO DE NUEVO.
+                  </div>
+                )}
+              </form>
             )}
             <div className="actions">
               <button type="button" className="btn" onClick={restart}>
