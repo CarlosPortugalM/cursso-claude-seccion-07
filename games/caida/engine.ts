@@ -12,9 +12,15 @@ import {
   GLOW,
   H,
   HARD_DROP_POINTS,
+  LEFT_X,
+  LINES_PER_POWER,
   LOCK_DELAY,
   LOCK_RESETS,
+  NEXT_CELLS,
+  NEXT_Y,
   PALETTE,
+  POWER_INFO,
+  RIGHT_X,
   ROWS,
   SIDE_DELAY,
   SIDE_REPEAT,
@@ -85,6 +91,45 @@ function drawBlock(
   ctx.strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
   ctx.fillStyle = PALETTE.flash;
   ctx.fillRect(x + 5, y + 5, 3, 3);
+}
+
+/** Etiqueta con su valor debajo. `y` es la línea base de la etiqueta. */
+function drawStat(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  value: string,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  ctx.font = "14px monospace";
+  ctx.fillStyle = PALETTE.label;
+  ctx.fillText(label, x, y);
+  ctx.font = `bold ${size}px monospace`;
+  ctx.fillStyle = PALETTE.value;
+  ctx.fillText(value, x, y + size + 6);
+}
+
+/** Líneas de una rejilla de celdas, sin el borde exterior. */
+function drawGrid(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cols: number,
+  rows: number,
+): void {
+  ctx.strokeStyle = PALETTE.grid;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let c = 1; c < cols; c++) {
+    ctx.moveTo(x + c * CELL, y);
+    ctx.lineTo(x + c * CELL, y + rows * CELL);
+  }
+  for (let r = 1; r < rows; r++) {
+    ctx.moveTo(x, y + r * CELL);
+    ctx.lineTo(x + cols * CELL, y + r * CELL);
+  }
+  ctx.stroke();
 }
 
 export const createCaidaEngine: CreateEngine = (callbacks) => {
@@ -301,32 +346,61 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
 
   // ── Dibujo ────────────────────────────────────────────────────────────────
 
-  function drawGrid(ctx: CanvasRenderingContext2D): void {
-    ctx.strokeStyle = PALETTE.grid;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let c = 1; c < COLS; c++) {
-      ctx.moveTo(BOARD_X + c * CELL, BOARD_Y);
-      ctx.lineTo(BOARD_X + c * CELL, BOARD_Y + BOARD_H);
-    }
-    for (let r = 1; r < ROWS; r++) {
-      ctx.moveTo(BOARD_X, BOARD_Y + r * CELL);
-      ctx.lineTo(BOARD_X + BOARD_W, BOARD_Y + r * CELL);
-    }
-    ctx.stroke();
-  }
-
   function drawPieceCells(ctx: CanvasRenderingContext2D, piece: Piece): void {
     for (const { x, y } of pieceCells(piece)) {
       drawBlock(ctx, BOARD_X + x * CELL, BOARD_Y + y * CELL, piece.type);
     }
   }
 
+  function drawLeftPanel(ctx: CanvasRenderingContext2D): void {
+    ctx.textAlign = "right";
+    drawStat(ctx, "LÍNEAS", String(lines), LEFT_X, 44, 34);
+    drawStat(ctx, "COMBO", combo >= 2 ? `×${combo}` : "—", LEFT_X, 124, 34);
+    if (chainActive) {
+      ctx.font = "bold 18px monospace";
+      ctx.fillStyle = PALETTE.value;
+      ctx.fillText("ENCADENADO", LEFT_X, 206);
+    }
+  }
+
+  function chargeText(): string {
+    if (current.power) return `${POWER_INFO[current.power].name} ACTIVA`;
+    if (next.power) return `${POWER_INFO[next.power].name} SIGUIENTE`;
+    const left = LINES_PER_POWER - (lines % LINES_PER_POWER);
+    return left === 1 ? "EN 1 LÍNEA" : `EN ${left} LÍNEAS`;
+  }
+
+  function drawRightPanel(ctx: CanvasRenderingContext2D): void {
+    ctx.textAlign = "left";
+    ctx.font = "14px monospace";
+    ctx.fillStyle = PALETTE.label;
+    ctx.fillText("SIGUIENTE", RIGHT_X, 44);
+
+    const side = NEXT_CELLS * CELL;
+    drawGrid(ctx, RIGHT_X, NEXT_Y, NEXT_CELLS, NEXT_CELLS);
+    ctx.strokeStyle = PALETTE.grid;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(RIGHT_X, NEXT_Y, side, side);
+
+    // Encajada en la rejilla y lo más centrada posible.
+    const free = NEXT_CELLS - next.shape.length;
+    const placed = { ...next, x: Math.floor(free / 2), y: Math.ceil(free / 2) };
+    ctx.save();
+    ctx.shadowColor = PALETTE.pieces[next.type];
+    ctx.shadowBlur = GLOW;
+    for (const { x, y } of pieceCells(placed)) {
+      drawBlock(ctx, RIGHT_X + x * CELL, NEXT_Y + y * CELL, next.type);
+    }
+    ctx.restore();
+
+    drawStat(ctx, "CARGA", chargeText(), RIGHT_X, 206, 18);
+  }
+
   function draw(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = PALETTE.background;
     ctx.fillRect(0, 0, W, H);
 
-    drawGrid(ctx);
+    drawGrid(ctx, BOARD_X, BOARD_Y, COLS, ROWS);
 
     board.forEach((row, r) =>
       row.forEach((cell, c) => {
@@ -354,6 +428,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     ctx.strokeStyle = PALETTE.border;
     ctx.lineWidth = 2;
     ctx.strokeRect(BOARD_X - 1, BOARD_Y - 1, BOARD_W + 2, BOARD_H + 2);
+
+    drawLeftPanel(ctx);
+    drawRightPanel(ctx);
   }
 
   // ── Fases ─────────────────────────────────────────────────────────────────

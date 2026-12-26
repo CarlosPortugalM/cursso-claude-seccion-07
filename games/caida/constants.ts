@@ -10,6 +10,14 @@ export const BOARD_Y = 20;
 export const BOARD_W = COLS * CELL;
 export const BOARD_H = ROWS * CELL;
 
+// Los paneles se alinean hacia el tablero: el izquierdo termina en LEFT_X y el
+// derecho empieza en RIGHT_X.
+export const LEFT_X = 236;
+export const RIGHT_X = 564;
+/** Lado de la rejilla de "SIGUIENTE", en celdas. */
+export const NEXT_CELLS = 4;
+export const NEXT_Y = 56;
+
 // ── Piezas ──────────────────────────────────────────────────────────────────
 /** Matrices por tipo de pieza. El índice 0 no se usa: es la celda vacía. */
 export const PIECES = [
