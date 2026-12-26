@@ -1,3 +1,4 @@
+import { MAX_SCORE } from "@/lib/scores";
 import type { CreateEngine, EnginePhase, EngineState } from "../types";
 import {
   BOARD_H,
@@ -6,11 +7,18 @@ import {
   BOARD_Y,
   CELL,
   COLS,
+  DOWN_REPEAT,
   GHOST_ALPHA,
   GLOW,
   H,
+  HARD_DROP_POINTS,
+  LOCK_DELAY,
+  LOCK_RESETS,
   PALETTE,
   ROWS,
+  SIDE_DELAY,
+  SIDE_REPEAT,
+  SOFT_DROP_POINTS,
   W,
 } from "./constants";
 import {
@@ -23,6 +31,7 @@ import {
   mergePiece,
   movePiece,
   pieceCells,
+  rotatePiece,
 } from "./entities";
 import type { Board, Piece, PieceType } from "./entities";
 
@@ -81,6 +90,15 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   let current: Piece = drawPiece();
   let next: Piece = drawPiece();
   let dropTimer = 0;
+  let lockTimer = 0;
+  let lockResets = 0;
+
+  // ── Teclas mantenidas ─────────────────────────────────────────────────────
+  // Direcciones laterales pulsadas, en orden: manda la última.
+  let sides: (-1 | 1)[] = [];
+  let sideTimer = 0;
+  let downHeld = false;
+  let downTimer = 0;
 
   // ── Conexión con el canvas ────────────────────────────────────────────────
   let canvas: HTMLCanvasElement | null = null;
@@ -103,7 +121,18 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     bag = createBag();
     current = drawPiece();
     next = drawPiece();
+    resetPieceTimers();
+  }
+
+  function resetPieceTimers(): void {
     dropTimer = 0;
+    lockTimer = 0;
+    lockResets = 0;
+  }
+
+  function releaseKeys(): void {
+    sides = [];
+    downHeld = false;
   }
 
   function emit(): void {
@@ -124,7 +153,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function spawn(): void {
     current = next;
     next = drawPiece();
-    dropTimer = 0;
+    resetPieceTimers();
     if (collides(board, current)) end();
   }
 
@@ -133,18 +162,92 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     spawn();
   }
 
-  function update(dt: number): void {
-    if (phase !== "playing") return;
+  function addScore(points: number): void {
+    score = Math.min(MAX_SCORE, score + points);
+  }
 
+  function isGrounded(): boolean {
+    return movePiece(board, current, 0, 1) === null;
+  }
+
+  /** Baja una fila si puede. Bajar pone a 0 la caída y el margen de fijado. */
+  function stepDown(): boolean {
+    const fallen = movePiece(board, current, 0, 1);
+    if (!fallen) return false;
+    current = fallen;
+    dropTimer = 0;
+    lockTimer = 0;
+    return true;
+  }
+
+  /** Aplica un movimiento lateral o un giro. `null` si no cabía. */
+  function shiftTo(moved: Piece | null): void {
+    if (!moved) return;
+    // Cuenta si estaba apoyada antes de moverse.
+    if (isGrounded() && lockResets < LOCK_RESETS) {
+      lockTimer = 0;
+      lockResets++;
+    }
+    current = moved;
+  }
+
+  function moveSide(dir: -1 | 1): void {
+    shiftTo(movePiece(board, current, dir, 0));
+  }
+
+  function rotate(dir: 1 | -1): void {
+    shiftTo(rotatePiece(board, current, dir));
+  }
+
+  function softDrop(): void {
+    if (stepDown()) addScore(SOFT_DROP_POINTS);
+  }
+
+  function hardDrop(): void {
+    const landing = ghostY(board, current);
+    addScore((landing - current.y) * HARD_DROP_POINTS);
+    current = { ...current, y: landing };
+    lockPiece();
+  }
+
+  function updateHeldKeys(dt: number): void {
+    const side = sides.at(-1);
+    if (side) {
+      sideTimer -= dt;
+      while (sideTimer <= 0) {
+        sideTimer += SIDE_REPEAT;
+        moveSide(side);
+      }
+    }
+    if (downHeld) {
+      downTimer -= dt;
+      while (downTimer <= 0) {
+        downTimer += DOWN_REPEAT;
+        softDrop();
+      }
+    }
+  }
+
+  function updateFall(dt: number): void {
+    if (isGrounded()) {
+      dropTimer = 0;
+      lockTimer += dt;
+      if (lockTimer >= LOCK_DELAY) lockPiece();
+      return;
+    }
     dropTimer += dt;
     const interval = dropInterval(level);
     if (dropTimer >= interval) {
-      dropTimer -= interval;
-      const fallen = movePiece(board, current, 0, 1);
-      if (fallen) current = fallen;
-      else lockPiece();
+      const rest = dropTimer - interval;
+      stepDown();
+      dropTimer = rest;
     }
+  }
 
+  function update(dt: number): void {
+    if (phase !== "playing") return;
+    updateHeldKeys(dt);
+    updateFall(dt);
     emit();
   }
 
@@ -216,6 +319,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function pause(): void {
     if (phase !== "playing") return;
     phase = "paused";
+    releaseKeys();
     emit();
   }
 
@@ -229,12 +333,14 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function end(): void {
     if (phase === "over") return;
     phase = "over";
+    releaseKeys();
     emit();
     callbacks.onGameOver(score);
   }
 
   function restart(): void {
     resetGame();
+    releaseKeys();
     phase = "ready";
     lastTime = null;
     emit();
@@ -248,16 +354,63 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     if (SCROLL_KEYS.includes(event.code)) event.preventDefault();
     if (event.repeat) return;
 
-    switch (event.code) {
-      case "KeyP":
-      case "Escape":
-        if (phase === "playing") pause();
-        else resume();
+    if (event.code === "KeyP" || event.code === "Escape") {
+      if (phase === "playing") pause();
+      else resume();
+      return;
+    }
+    if (phase === "ready") {
+      if (event.code === "Space") start();
+      return;
+    }
+    if (phase === "playing") {
+      onGameKey(event.code);
+      emit();
+    }
+  }
+
+  function onGameKey(code: string): void {
+    switch (code) {
+      case "ArrowLeft":
+        pressSide(-1);
+        break;
+      case "ArrowRight":
+        pressSide(1);
+        break;
+      case "ArrowDown":
+        downHeld = true;
+        downTimer = DOWN_REPEAT;
+        softDrop();
+        break;
+      case "ArrowUp":
+      case "KeyX":
+        rotate(1);
+        break;
+      case "KeyZ":
+        rotate(-1);
         break;
       case "Space":
-        if (phase === "ready") start();
+        hardDrop();
         break;
     }
+  }
+
+  function pressSide(dir: -1 | 1): void {
+    sides = [...sides.filter((side) => side !== dir), dir];
+    sideTimer = SIDE_DELAY;
+    moveSide(dir);
+  }
+
+  function releaseSide(dir: -1 | 1): void {
+    // Al soltar la que manda, la otra vuelve a esperar antes de repetir.
+    if (sides.at(-1) === dir) sideTimer = SIDE_DELAY;
+    sides = sides.filter((side) => side !== dir);
+  }
+
+  function onKeyup(event: KeyboardEvent): void {
+    if (event.code === "ArrowLeft") releaseSide(-1);
+    else if (event.code === "ArrowRight") releaseSide(1);
+    else if (event.code === "ArrowDown") downHeld = false;
   }
 
   function onVisibilityChange(): void {
@@ -304,6 +457,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     resizeCanvas();
 
     window.addEventListener("keydown", onKeydown);
+    window.addEventListener("keyup", onKeyup);
+    // Sin foco no llega el keyup, y la tecla se quedaría pulsada.
+    window.addEventListener("blur", releaseKeys);
     document.addEventListener("visibilitychange", onVisibilityChange);
     watchDpr();
 
@@ -319,6 +475,8 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     rafId = null;
 
     window.removeEventListener("keydown", onKeydown);
+    window.removeEventListener("keyup", onKeyup);
+    window.removeEventListener("blur", releaseKeys);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     unwatchDpr();
 
