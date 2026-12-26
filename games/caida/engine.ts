@@ -8,6 +8,8 @@ import {
   CELL,
   COLS,
   DOWN_REPEAT,
+  FREEZE_TIME,
+  FREEZE_VEIL_ALPHA,
   GHOST_ALPHA,
   GLOW,
   H,
@@ -19,7 +21,9 @@ import {
   NEXT_CELLS,
   NEXT_Y,
   PALETTE,
+  POWER_BLOCK_POINTS,
   POWER_INFO,
+  PULSE_TIME,
   RIGHT_X,
   ROWS,
   SIDE_DELAY,
@@ -28,6 +32,7 @@ import {
   W,
 } from "./constants";
 import {
+  applyPower,
   clearPoints,
   collides,
   createBag,
@@ -42,11 +47,13 @@ import {
   mergePiece,
   movePiece,
   pieceCells,
+  pieceCenter,
+  randomPower,
   removeRows,
   rotatePiece,
   tSpinPoints,
 } from "./entities";
-import type { Board, Piece, PieceType } from "./entities";
+import type { Board, Piece, PieceType, Power } from "./entities";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -91,6 +98,61 @@ function drawBlock(
   ctx.strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
   ctx.fillStyle = PALETTE.flash;
   ctx.fillRect(x + 5, y + 5, 3, 3);
+}
+
+/**
+ * Borde y letra de una pieza con power-up. `x` e `y` son el origen en píxeles
+ * de la rejilla en la que está la pieza.
+ */
+function drawPowerMark(
+  ctx: CanvasRenderingContext2D,
+  piece: Piece,
+  power: Power,
+  x: number,
+  y: number,
+  alpha: number,
+): void {
+  const { color, letter } = POWER_INFO[power];
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  for (const cell of pieceCells(piece)) {
+    ctx.strokeRect(
+      x + cell.x * CELL + 1.5,
+      y + cell.y * CELL + 1.5,
+      CELL - 3,
+      CELL - 3,
+    );
+  }
+  const center = pieceCenter(piece);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 26px monospace";
+  drawOutlinedText(
+    ctx,
+    letter,
+    x + (center.x + 0.5) * CELL,
+    y + (center.y + 0.5) * CELL,
+    color,
+  );
+  ctx.restore();
+}
+
+/** Texto con contorno negro, para que se lea encima de los bloques. */
+function drawOutlinedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  color: string,
+): void {
+  ctx.lineWidth = 6;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = PALETTE.background;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
 }
 
 /** Etiqueta con su valor debajo. `y` es la línea base de la etiqueta. */
@@ -150,6 +212,10 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   let lockResets = 0;
   // La última acción de la pieza fue un giro.
   let justRotated = false;
+  // La próxima pieza que entre en "SIGUIENTE" llevará un power-up.
+  let powerPending = false;
+  let freezeTimer = 0;
+  let pulseTimer = 0;
 
   // ── Teclas mantenidas ─────────────────────────────────────────────────────
   // Direcciones laterales pulsadas, en orden: manda la última.
@@ -167,9 +233,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   let dprQuery: MediaQueryList | null = null;
   let lastEmitted: EngineState = INITIAL_STATE;
 
-  function drawPiece(): Piece {
+  function drawPiece(power: Power | null = null): Piece {
     if (bag.length === 0) bag = createBag();
-    return createPiece(bag.pop()!);
+    return createPiece(bag.pop()!, power);
   }
 
   function resetGame(): void {
@@ -178,6 +244,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     lines = 0;
     combo = 0;
     chainActive = false;
+    powerPending = false;
+    freezeTimer = 0;
+    pulseTimer = 0;
     board = createBoard();
     bag = createBag();
     current = drawPiece();
@@ -214,7 +283,8 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
 
   function spawn(): void {
     current = next;
-    next = drawPiece();
+    next = drawPiece(powerPending ? randomPower() : null);
+    powerPending = false;
     resetPieceState();
     if (collides(board, current)) end();
   }
@@ -222,8 +292,16 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function lockPiece(): void {
     const tSpin = justRotated && fillsTCorners(board, current);
     board = mergePiece(board, current);
+    if (current.power) triggerPower(current);
     clearLines(tSpin);
     spawn();
+  }
+
+  function triggerPower(piece: Piece): void {
+    const result = applyPower(board, piece);
+    board = result.board;
+    addScore(result.destroyed.length * POWER_BLOCK_POINTS * level);
+    if (piece.power === "freeze") freezeTimer = FREEZE_TIME;
   }
 
   function clearLines(tSpin: boolean): void {
@@ -248,7 +326,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
 
     // El nivel aplicado es el de antes de sumar las líneas.
     addScore(clearPoints(clear, level));
+    const powersBefore = Math.floor(lines / LINES_PER_POWER);
     lines += rows.length;
+    if (Math.floor(lines / LINES_PER_POWER) > powersBefore) powerPending = true;
     level = levelFor(lines);
   }
 
@@ -339,8 +419,11 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
 
   function update(dt: number): void {
     if (phase !== "playing") return;
+    pulseTimer = (pulseTimer + dt) % PULSE_TIME;
     updateHeldKeys(dt);
-    updateFall(dt);
+    // Congelar detiene la caída y el margen de fijado.
+    if (freezeTimer > 0) freezeTimer = Math.max(0, freezeTimer - dt);
+    else updateFall(dt);
     emit();
   }
 
@@ -350,6 +433,43 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     for (const { x, y } of pieceCells(piece)) {
       drawBlock(ctx, BOARD_X + x * CELL, BOARD_Y + y * CELL, piece.type);
     }
+  }
+
+  function drawPowerGhost(
+    ctx: CanvasRenderingContext2D,
+    ghost: Piece,
+    power: Power,
+  ): void {
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = POWER_INFO[power].color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    for (const { x, y } of pieceCells(ghost)) {
+      ctx.strokeRect(
+        BOARD_X + x * CELL + 2.5,
+        BOARD_Y + y * CELL + 2.5,
+        CELL - 5,
+        CELL - 5,
+      );
+    }
+  }
+
+  function drawFreeze(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.globalAlpha = FREEZE_VEIL_ALPHA;
+    ctx.fillStyle = PALETTE.freeze;
+    ctx.fillRect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "center";
+    ctx.font = "bold 20px monospace";
+    drawOutlinedText(
+      ctx,
+      `CONGELADO ${freezeTimer.toFixed(1)}s`,
+      BOARD_X + BOARD_W / 2,
+      BOARD_Y + 28,
+      PALETTE.freeze,
+    );
+    ctx.restore();
   }
 
   function drawLeftPanel(ctx: CanvasRenderingContext2D): void {
@@ -363,11 +483,14 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     }
   }
 
-  function chargeText(): string {
-    if (current.power) return `${POWER_INFO[current.power].name} ACTIVA`;
-    if (next.power) return `${POWER_INFO[next.power].name} SIGUIENTE`;
+  /** Texto de "CARGA", en uno o dos renglones para que quepa en el panel. */
+  function chargeText(): [string, string?] {
+    if (current.power) {
+      return [`HABILIDAD ${POWER_INFO[current.power].name}`, "ACTIVA"];
+    }
+    if (next.power) return [`${POWER_INFO[next.power].name} SIGUIENTE`];
     const left = LINES_PER_POWER - (lines % LINES_PER_POWER);
-    return left === 1 ? "EN 1 LÍNEA" : `EN ${left} LÍNEAS`;
+    return [left === 1 ? "EN 1 LÍNEA" : `EN ${left} LÍNEAS`];
   }
 
   function drawRightPanel(ctx: CanvasRenderingContext2D): void {
@@ -392,8 +515,13 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       drawBlock(ctx, RIGHT_X + x * CELL, NEXT_Y + y * CELL, next.type);
     }
     ctx.restore();
+    if (next.power) {
+      drawPowerMark(ctx, placed, next.power, RIGHT_X, NEXT_Y, 1);
+    }
 
-    drawStat(ctx, "CARGA", chargeText(), RIGHT_X, 206, 18);
+    const [charge, chargeRest] = chargeText();
+    drawStat(ctx, "CARGA", charge, RIGHT_X, 206, 18);
+    if (chargeRest) ctx.fillText(chargeRest, RIGHT_X, 254);
   }
 
   function draw(ctx: CanvasRenderingContext2D): void {
@@ -414,7 +542,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     if (landing !== current.y) {
       ctx.save();
       ctx.globalAlpha = GHOST_ALPHA;
-      drawPieceCells(ctx, { ...current, y: landing });
+      const ghost = { ...current, y: landing };
+      drawPieceCells(ctx, ghost);
+      if (current.power) drawPowerGhost(ctx, ghost, current.power);
       ctx.restore();
     }
 
@@ -423,6 +553,13 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     ctx.shadowBlur = GLOW;
     drawPieceCells(ctx, current);
     ctx.restore();
+    if (current.power) {
+      const wave = Math.sin((pulseTimer / PULSE_TIME) * Math.PI * 2);
+      const alpha = 0.75 + 0.25 * wave;
+      drawPowerMark(ctx, current, current.power, BOARD_X, BOARD_Y, alpha);
+    }
+
+    if (freezeTimer > 0) drawFreeze(ctx);
 
     // Por fuera de las celdas, para no tapar los bloques de los bordes.
     ctx.strokeStyle = PALETTE.border;

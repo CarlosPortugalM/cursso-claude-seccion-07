@@ -198,7 +198,7 @@ Zonas del canvas:
 - **Izquierda (x de 20 a 240):** "LÍNEAS" con el total, "COMBO" con `×N` desde 2 o "—", "ENCADENADO" solo si la cadena está activa, "SONIDO SÍ · M" o "SONIDO NO · M", y "SKIN NEÓN · K" con el nombre de la skin activa.
 - **Centro:** el tablero. Con Congelar activo, un velo cian con opacidad 0,12 y "CONGELADO 4.2s" arriba.
 - **Derecha (x de 560 a 780):** "SIGUIENTE" con la pieza en una rejilla de 4×4, y "CARGA" con uno de estos textos:
-  - "BOMBA ACTIVA", si la pieza que cae lleva el power-up.
+  - "HABILIDAD BOMBA ACTIVA", en dos renglones, si la pieza que cae lleva el power-up.
   - "BOMBA SIGUIENTE", si lo lleva la siguiente.
   - "EN N LÍNEAS", o "EN 1 LÍNEA", en otro caso.
 

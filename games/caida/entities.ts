@@ -9,6 +9,7 @@ import {
   LINE_SCORES,
   LINES_PER_LEVEL,
   PIECES,
+  POWERS,
   ROWS,
   T_TYPE,
   TSPIN_SCORES,
@@ -147,6 +148,95 @@ export function removeRows(board: Board, rows: number[]): Board {
 
 export function isEmpty(board: Board): boolean {
   return board.every((row) => row.every((cell) => cell === 0));
+}
+
+// ── Power-ups ───────────────────────────────────────────────────────────────
+
+export function randomPower(): Power {
+  return POWERS[Math.floor(Math.random() * POWERS.length)];
+}
+
+/** Bloque que un power-up ha quitado del tablero. */
+export type Destroyed = Point & { type: PieceType };
+
+type PowerResult = { board: Board; destroyed: Destroyed[] };
+
+/** Media de las celdas de la pieza, sin redondear. */
+export function pieceCenter(piece: Piece): Point {
+  const cells = pieceCells(piece);
+  return {
+    x: cells.reduce((sum, cell) => sum + cell.x, 0) / cells.length,
+    y: cells.reduce((sum, cell) => sum + cell.y, 0) / cells.length,
+  };
+}
+
+/** Quita los bloques que cumplan la condición. Nada cae después. */
+function destroyBlocks(
+  board: Board,
+  matches: (x: number, y: number, type: PieceType) => boolean,
+): PowerResult {
+  const destroyed: Destroyed[] = [];
+  const left = board.map((row, y) =>
+    row.map((cell, x) => {
+      if (cell === 0 || !matches(x, y, cell)) return cell;
+      destroyed.push({ x, y, type: cell });
+      return 0;
+    }),
+  );
+  return { board: left, destroyed };
+}
+
+/** Cada columna cae y cierra sus huecos. */
+function compactColumns(board: Board): Board {
+  const compacted = createBoard();
+  for (let x = 0; x < COLS; x++) {
+    let floor = ROWS - 1;
+    for (let y = ROWS - 1; y >= 0; y--) {
+      if (board[y][x] !== 0) compacted[floor--][x] = board[y][x];
+    }
+  }
+  return compacted;
+}
+
+/** Tipo con más bloques. En caso de empate, el de índice menor. */
+function mostCommonType(board: Board): PieceType {
+  const counts = new Array<number>(PIECES.length).fill(0);
+  for (const cell of board.flat()) if (cell !== 0) counts[cell]++;
+  return counts.indexOf(Math.max(...counts)) as PieceType;
+}
+
+/**
+ * Efecto en el tablero del power-up de una pieza recién fijada. Congelar no lo
+ * cambia: su contador es del motor.
+ */
+export function applyPower(board: Board, piece: Piece): PowerResult {
+  switch (piece.power) {
+    case "bomb": {
+      const center = pieceCenter(piece);
+      const cx = Math.round(center.x);
+      const cy = Math.round(center.y);
+      return destroyBlocks(
+        board,
+        (x, y) => Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 1,
+      );
+    }
+    case "ray": {
+      const lowest = Math.max(...pieceCells(piece).map(({ y }) => y));
+      const filled = board.map((row, y) =>
+        row.map((cell) => (y === lowest ? piece.type : cell)),
+      );
+      return { board: filled, destroyed: [] };
+    }
+    case "tint": {
+      const target = mostCommonType(board);
+      const result = destroyBlocks(board, (_x, _y, type) => type === target);
+      return { ...result, board: compactColumns(result.board) };
+    }
+    case "gravity":
+      return { board: compactColumns(board), destroyed: [] };
+    default:
+      return { board, destroyed: [] };
+  }
 }
 
 // ── Puntuación ──────────────────────────────────────────────────────────────

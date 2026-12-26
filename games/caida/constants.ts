@@ -102,6 +102,9 @@ export const LINES_PER_LEVEL = 10;
 export const LINES_PER_POWER = 5;
 export const POWER_BLOCK_POINTS = 10;
 export const FREEZE_TIME = 5;
+export const FREEZE_VEIL_ALPHA = 0.12;
+/** Duración de un latido de la pieza con power-up. */
+export const PULSE_TIME = 0.9;
 
 export const POWERS = ["bomb", "ray", "tint", "gravity", "freeze"] as const;
 
