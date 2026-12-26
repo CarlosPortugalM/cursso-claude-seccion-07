@@ -71,6 +71,7 @@ import type {
   PieceType,
   Power,
 } from "./entities";
+import { loadSkin, nextSkin, saveSkin } from "./skins";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -95,26 +96,6 @@ function isTyping(target: EventTarget | null): boolean {
       target.tagName === "TEXTAREA" ||
       target.isContentEditable)
   );
-}
-
-/** Bloque neón. `x` e `y` son la esquina de la celda, en píxeles. */
-function drawBlock(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  type: PieceType,
-): void {
-  const color = PALETTE.pieces[type];
-  const alpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha * 0.22;
-  ctx.fillStyle = color;
-  ctx.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
-  ctx.fillStyle = PALETTE.flash;
-  ctx.fillRect(x + 5, y + 5, 3, 3);
 }
 
 /**
@@ -180,8 +161,9 @@ function drawGrid(
   y: number,
   cols: number,
   rows: number,
+  color: string,
 ): void {
-  ctx.strokeStyle = PALETTE.grid;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let c = 1; c < cols; c++) {
@@ -256,6 +238,10 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   let freezeTimer = 0;
   let pulseTimer = 0;
   const effects = createEffects();
+
+  // ── Preferencias ──────────────────────────────────────────────────────────
+  // No se reinician con la partida.
+  let skin = loadSkin();
 
   // ── Teclas mantenidas ─────────────────────────────────────────────────────
   // Direcciones laterales pulsadas, en orden: manda la última.
@@ -367,7 +353,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     return blocks.map(({ x, y, type }) => ({
       x,
       y,
-      color: PALETTE.pieces[type],
+      color: skin.colors[type],
     }));
   }
 
@@ -520,6 +506,21 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
 
   // ── Dibujo ────────────────────────────────────────────────────────────────
 
+  function drawBlock(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    type: PieceType,
+  ): void {
+    skin.drawBlock(ctx, x, y, skin.colors[type]);
+  }
+
+  function setGlow(ctx: CanvasRenderingContext2D, type: PieceType): void {
+    if (!skin.glow) return;
+    ctx.shadowColor = skin.colors[type];
+    ctx.shadowBlur = GLOW;
+  }
+
   function drawPieceCells(ctx: CanvasRenderingContext2D, piece: Piece): void {
     for (const { x, y } of pieceCells(piece)) {
       drawBlock(ctx, BOARD_X + x * CELL, BOARD_Y + y * CELL, piece.type);
@@ -572,6 +573,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       ctx.fillStyle = PALETTE.value;
       ctx.fillText("ENCADENADO", LEFT_X, 206);
     }
+    ctx.font = "14px monospace";
+    ctx.fillStyle = PALETTE.label;
+    ctx.fillText(`SKIN ${skin.name} · K`, LEFT_X, 572);
   }
 
   /** Texto de "CARGA", en uno o dos renglones para que quepa en el panel. */
@@ -591,8 +595,8 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     ctx.fillText("SIGUIENTE", RIGHT_X, 44);
 
     const side = NEXT_CELLS * CELL;
-    drawGrid(ctx, RIGHT_X, NEXT_Y, NEXT_CELLS, NEXT_CELLS);
-    ctx.strokeStyle = PALETTE.grid;
+    drawGrid(ctx, RIGHT_X, NEXT_Y, NEXT_CELLS, NEXT_CELLS, skin.grid);
+    ctx.strokeStyle = skin.grid;
     ctx.lineWidth = 2;
     ctx.strokeRect(RIGHT_X, NEXT_Y, side, side);
 
@@ -600,8 +604,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     const free = NEXT_CELLS - next.shape.length;
     const placed = { ...next, x: Math.floor(free / 2), y: Math.ceil(free / 2) };
     ctx.save();
-    ctx.shadowColor = PALETTE.pieces[next.type];
-    ctx.shadowBlur = GLOW;
+    setGlow(ctx, next.type);
     for (const { x, y } of pieceCells(placed)) {
       drawBlock(ctx, RIGHT_X + x * CELL, NEXT_Y + y * CELL, next.type);
     }
@@ -631,7 +634,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   }
 
   function drawBoard(ctx: CanvasRenderingContext2D): void {
-    drawGrid(ctx, BOARD_X, BOARD_Y, COLS, ROWS);
+    drawGrid(ctx, BOARD_X, BOARD_Y, COLS, ROWS, skin.grid);
 
     board.forEach((row, r) =>
       row.forEach((cell, c) => {
@@ -652,8 +655,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     }
 
     ctx.save();
-    ctx.shadowColor = PALETTE.pieces[current.type];
-    ctx.shadowBlur = GLOW;
+    setGlow(ctx, current.type);
     drawPieceCells(ctx, current);
     ctx.restore();
     if (current.power) {
@@ -724,6 +726,10 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       else resume();
       return;
     }
+    if (event.code === "KeyK") {
+      changeSkin();
+      return;
+    }
     if (phase === "ready") {
       if (event.code === "Space") start();
       return;
@@ -732,6 +738,13 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       onGameKey(event.code);
       emit();
     }
+  }
+
+  function changeSkin(): void {
+    skin = nextSkin(skin);
+    saveSkin(skin);
+    // En pausa no se dibuja: se pide una imagen con el cambio.
+    needsRedraw = true;
   }
 
   function onGameKey(code: string): void {
