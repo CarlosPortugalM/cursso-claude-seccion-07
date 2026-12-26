@@ -1,4 +1,12 @@
-import { COLS, KICKS, PIECES, ROWS } from "./constants";
+import {
+  COLS,
+  DROP_MIN,
+  DROP_START,
+  DROP_STEP,
+  KICKS,
+  PIECES,
+  ROWS,
+} from "./constants";
 
 // ── Tipos ───────────────────────────────────────────────────────────────────
 export type PieceType = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -129,4 +137,11 @@ export function removeRows(board: Board, rows: number[]): Board {
   const kept = board.filter((_, r) => !rows.includes(r));
   const empty = createBoard().slice(0, rows.length);
   return [...empty, ...kept.map((row) => [...row])];
+}
+
+// ── Nivel ───────────────────────────────────────────────────────────────────
+
+/** Segundos que tarda la pieza en bajar una fila. */
+export function dropInterval(level: number): number {
+  return Math.max(DROP_MIN, DROP_START - (level - 1) * DROP_STEP);
 }

@@ -16,6 +16,14 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
       lives: 3,
     },
   },
+  caida: {
+    load: () => import("./caida/engine").then((m) => m.createCaidaEngine),
+    meta: {
+      controls:
+        "← → MOVER · ↑ Z GIRAR · ↓ BAJAR · ESPACIO SOLTAR · M SONIDO · K SKIN",
+      lives: null,
+    },
+  },
 };
 
 export function hasEngine(id: string): boolean {

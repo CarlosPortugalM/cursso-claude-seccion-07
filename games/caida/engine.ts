@@ -1,0 +1,345 @@
+import type { CreateEngine, EnginePhase, EngineState } from "../types";
+import {
+  BOARD_H,
+  BOARD_W,
+  BOARD_X,
+  BOARD_Y,
+  CELL,
+  COLS,
+  GHOST_ALPHA,
+  GLOW,
+  H,
+  PALETTE,
+  ROWS,
+  W,
+} from "./constants";
+import {
+  collides,
+  createBag,
+  createBoard,
+  createPiece,
+  dropInterval,
+  ghostY,
+  mergePiece,
+  movePiece,
+  pieceCells,
+} from "./entities";
+import type { Board, Piece, PieceType } from "./entities";
+
+const INITIAL_STATE: EngineState = {
+  phase: "ready",
+  score: 0,
+  lives: 0,
+  level: 1,
+};
+
+// Teclas que harían scroll en la página.
+const SCROLL_KEYS: readonly string[] = [
+  "Space",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+];
+
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.isContentEditable)
+  );
+}
+
+/** Bloque neón. `x` e `y` son la esquina de la celda, en píxeles. */
+function drawBlock(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  type: PieceType,
+): void {
+  const color = PALETTE.pieces[type];
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * 0.22;
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
+  ctx.fillStyle = PALETTE.flash;
+  ctx.fillRect(x + 5, y + 5, 3, 3);
+}
+
+export const createCaidaEngine: CreateEngine = (callbacks) => {
+  // ── Partida ───────────────────────────────────────────────────────────────
+  let phase: EnginePhase = "ready";
+  let score = 0;
+  let level = 1;
+  let board: Board = createBoard();
+  let bag: PieceType[] = createBag();
+  let current: Piece = drawPiece();
+  let next: Piece = drawPiece();
+  let dropTimer = 0;
+
+  // ── Conexión con el canvas ────────────────────────────────────────────────
+  let canvas: HTMLCanvasElement | null = null;
+  let ctx: CanvasRenderingContext2D | null = null;
+  let rafId: number | null = null;
+  let lastTime: number | null = null;
+  let needsRedraw = false;
+  let dprQuery: MediaQueryList | null = null;
+  let lastEmitted: EngineState = INITIAL_STATE;
+
+  function drawPiece(): Piece {
+    if (bag.length === 0) bag = createBag();
+    return createPiece(bag.pop()!);
+  }
+
+  function resetGame(): void {
+    score = 0;
+    level = 1;
+    board = createBoard();
+    bag = createBag();
+    current = drawPiece();
+    next = drawPiece();
+    dropTimer = 0;
+  }
+
+  function emit(): void {
+    const state: EngineState = { phase, score, lives: 0, level };
+    if (
+      state.phase === lastEmitted.phase &&
+      state.score === lastEmitted.score &&
+      state.level === lastEmitted.level
+    ) {
+      return;
+    }
+    lastEmitted = state;
+    callbacks.onState(state);
+  }
+
+  // ── Reglas ────────────────────────────────────────────────────────────────
+
+  function spawn(): void {
+    current = next;
+    next = drawPiece();
+    dropTimer = 0;
+    if (collides(board, current)) end();
+  }
+
+  function lockPiece(): void {
+    board = mergePiece(board, current);
+    spawn();
+  }
+
+  function update(dt: number): void {
+    if (phase !== "playing") return;
+
+    dropTimer += dt;
+    const interval = dropInterval(level);
+    if (dropTimer >= interval) {
+      dropTimer -= interval;
+      const fallen = movePiece(board, current, 0, 1);
+      if (fallen) current = fallen;
+      else lockPiece();
+    }
+
+    emit();
+  }
+
+  // ── Dibujo ────────────────────────────────────────────────────────────────
+
+  function drawGrid(ctx: CanvasRenderingContext2D): void {
+    ctx.strokeStyle = PALETTE.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let c = 1; c < COLS; c++) {
+      ctx.moveTo(BOARD_X + c * CELL, BOARD_Y);
+      ctx.lineTo(BOARD_X + c * CELL, BOARD_Y + BOARD_H);
+    }
+    for (let r = 1; r < ROWS; r++) {
+      ctx.moveTo(BOARD_X, BOARD_Y + r * CELL);
+      ctx.lineTo(BOARD_X + BOARD_W, BOARD_Y + r * CELL);
+    }
+    ctx.stroke();
+  }
+
+  function drawPieceCells(ctx: CanvasRenderingContext2D, piece: Piece): void {
+    for (const { x, y } of pieceCells(piece)) {
+      drawBlock(ctx, BOARD_X + x * CELL, BOARD_Y + y * CELL, piece.type);
+    }
+  }
+
+  function draw(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = PALETTE.background;
+    ctx.fillRect(0, 0, W, H);
+
+    drawGrid(ctx);
+
+    board.forEach((row, r) =>
+      row.forEach((cell, c) => {
+        if (cell !== 0) {
+          drawBlock(ctx, BOARD_X + c * CELL, BOARD_Y + r * CELL, cell);
+        }
+      }),
+    );
+
+    const landing = ghostY(board, current);
+    if (landing !== current.y) {
+      ctx.save();
+      ctx.globalAlpha = GHOST_ALPHA;
+      drawPieceCells(ctx, { ...current, y: landing });
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.shadowColor = PALETTE.pieces[current.type];
+    ctx.shadowBlur = GLOW;
+    drawPieceCells(ctx, current);
+    ctx.restore();
+
+    // Por fuera de las celdas, para no tapar los bloques de los bordes.
+    ctx.strokeStyle = PALETTE.border;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(BOARD_X - 1, BOARD_Y - 1, BOARD_W + 2, BOARD_H + 2);
+  }
+
+  // ── Fases ─────────────────────────────────────────────────────────────────
+
+  function start(): void {
+    phase = "playing";
+    lastTime = null;
+    emit();
+  }
+
+  function pause(): void {
+    if (phase !== "playing") return;
+    phase = "paused";
+    emit();
+  }
+
+  function resume(): void {
+    if (phase !== "paused") return;
+    phase = "playing";
+    lastTime = null;
+    emit();
+  }
+
+  function end(): void {
+    if (phase === "over") return;
+    phase = "over";
+    emit();
+    callbacks.onGameOver(score);
+  }
+
+  function restart(): void {
+    resetGame();
+    phase = "ready";
+    lastTime = null;
+    emit();
+  }
+
+  // ── Teclado ───────────────────────────────────────────────────────────────
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (phase === "over" || isTyping(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (SCROLL_KEYS.includes(event.code)) event.preventDefault();
+    if (event.repeat) return;
+
+    switch (event.code) {
+      case "KeyP":
+      case "Escape":
+        if (phase === "playing") pause();
+        else resume();
+        break;
+      case "Space":
+        if (phase === "ready") start();
+        break;
+    }
+  }
+
+  function onVisibilityChange(): void {
+    if (document.hidden) pause();
+  }
+
+  // ── Canvas ────────────────────────────────────────────────────────────────
+
+  function resizeCanvas(): void {
+    if (!canvas || !ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    needsRedraw = true;
+  }
+
+  // Si la ventana pasa a una pantalla con otra densidad, se rehace el buffer.
+  function watchDpr(): void {
+    unwatchDpr();
+    dprQuery = window.matchMedia(
+      `(resolution: ${window.devicePixelRatio || 1}dppx)`,
+    );
+    dprQuery.addEventListener("change", onDprChange);
+  }
+
+  function unwatchDpr(): void {
+    dprQuery?.removeEventListener("change", onDprChange);
+    dprQuery = null;
+  }
+
+  function onDprChange(): void {
+    watchDpr();
+    resizeCanvas();
+  }
+
+  function attach(target: HTMLCanvasElement): void {
+    if (canvas === target) return;
+    detach();
+
+    ctx = target.getContext("2d");
+    if (!ctx) return;
+    canvas = target;
+    resizeCanvas();
+
+    window.addEventListener("keydown", onKeydown);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    watchDpr();
+
+    lastTime = null;
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function detach(): void {
+    if (!canvas) return;
+    pause();
+
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+
+    window.removeEventListener("keydown", onKeydown);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    unwatchDpr();
+
+    canvas = null;
+    ctx = null;
+  }
+
+  function loop(time: number): void {
+    const dt = lastTime === null ? 0 : Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+
+    update(dt);
+
+    // En pausa la imagen queda congelada, salvo que se pida un dibujo.
+    if (ctx && (phase !== "paused" || needsRedraw)) {
+      draw(ctx);
+      needsRedraw = false;
+    }
+
+    if (canvas) rafId = requestAnimationFrame(loop);
+  }
+
+  return { attach, detach, pause, resume, end, restart };
+};
