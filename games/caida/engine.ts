@@ -72,6 +72,7 @@ import type {
   Power,
 } from "./entities";
 import { loadSkin, nextSkin, saveSkin } from "./skins";
+import { createSound } from "./sound";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -242,6 +243,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   // ── Preferencias ──────────────────────────────────────────────────────────
   // No se reinician con la partida.
   let skin = loadSkin();
+  const sound = createSound();
 
   // ── Teclas mantenidas ─────────────────────────────────────────────────────
   // Direcciones laterales pulsadas, en orden: manda la última.
@@ -332,6 +334,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     board = result.board;
     if (power === "freeze") freezeTimer = FREEZE_TIME;
 
+    sound.playPower(power);
     const blocks = colored(result.destroyed);
     effects.burst(blocks);
     if (power === "tint") effects.fadeBlocks(blocks);
@@ -365,6 +368,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       if (!tSpin) return [];
       const points = tSpinPoints(level);
       addScore(points);
+      sound.playTSpin();
       return [TSPIN_LINE, pointsLine(points, 20)];
     }
 
@@ -382,6 +386,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     };
     chainActive = hard;
     shakeForClear(clear, hard);
+    sound.playClear(clear);
 
     // El nivel aplicado es el de antes de sumar las líneas.
     const points = clearPoints(clear, level);
@@ -575,6 +580,8 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     }
     ctx.font = "14px monospace";
     ctx.fillStyle = PALETTE.label;
+    const soundState = sound.isMuted() ? "NO" : "SÍ";
+    ctx.fillText(`SONIDO ${soundState} · M`, LEFT_X, 548);
     ctx.fillText(`SKIN ${skin.name} · K`, LEFT_X, 572);
   }
 
@@ -680,6 +687,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function start(): void {
     phase = "playing";
     lastTime = null;
+    sound.resume();
     emit();
   }
 
@@ -687,6 +695,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     if (phase !== "playing") return;
     phase = "paused";
     releaseKeys();
+    sound.suspend();
     emit();
   }
 
@@ -694,6 +703,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     if (phase !== "paused") return;
     phase = "playing";
     lastTime = null;
+    sound.resume();
     emit();
   }
 
@@ -730,6 +740,12 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       changeSkin();
       return;
     }
+    if (event.code === "KeyM") {
+      sound.toggleMuted();
+      // En pausa no se dibuja: se pide una imagen con el cambio.
+      needsRedraw = true;
+      return;
+    }
     if (phase === "ready") {
       if (event.code === "Space") start();
       return;
@@ -743,7 +759,6 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function changeSkin(): void {
     skin = nextSkin(skin);
     saveSkin(skin);
-    // En pausa no se dibuja: se pide una imagen con el cambio.
     needsRedraw = true;
   }
 
@@ -848,6 +863,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function detach(): void {
     if (!canvas) return;
     pause();
+    sound.close();
 
     if (rafId !== null) cancelAnimationFrame(rafId);
     rafId = null;
