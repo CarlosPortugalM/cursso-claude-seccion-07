@@ -1,12 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { saveScore } from "@/app/games/actions";
 import type { Game } from "@/lib/games";
-import { createRunId, isValidPlayerName, normalizePlayerName } from "@/lib/scores";
+import {
+  createRunId,
+  isValidPlayerName,
+  normalizePlayerName,
+} from "@/lib/scores";
 import { useUser } from "@/lib/user";
-import { hasEngine } from "@/games/registry";
+import { getEngineMeta } from "@/games/registry";
 import { useGameEngine } from "@/games/use-game-engine";
 import type { EngineCallbacks, EngineState } from "@/games/types";
 
@@ -16,12 +27,9 @@ type RunAction = { type: "tick"; points: number } | { type: "reset" };
 
 const INITIAL_RUN: Run = { score: 0, lives: 3, level: 1 };
 
-const INITIAL_ENGINE_STATE: EngineState = {
-  phase: "ready",
-  score: 0,
-  lives: 3,
-  level: 1,
-};
+function initialEngineState(lives: number): EngineState {
+  return { phase: "ready", score: 0, lives, level: 1 };
+}
 
 function runReducer(run: Run, action: RunAction): Run {
   switch (action.type) {
@@ -53,9 +61,14 @@ export function GamePlayer({ game }: { game: Game }) {
   const defaultName = isValidPlayerName(accountName) ? accountName : "";
   const nameValue = nameDraft ?? defaultName;
 
-  const hasRealEngine = hasEngine(game.id);
-  const [engineState, setEngineState] =
-    useState<EngineState>(INITIAL_ENGINE_STATE);
+  const engineMeta = getEngineMeta(game.id);
+  const hasRealEngine = engineMeta !== null;
+  // Los juegos simulados siempre muestran vidas; los que tienen motor lo deciden.
+  const showLives = !engineMeta || engineMeta.lives !== null;
+  const initialLives = engineMeta?.lives ?? 0;
+  const [engineState, setEngineState] = useState<EngineState>(() =>
+    initialEngineState(initialLives),
+  );
   const [finalScore, setFinalScore] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -92,7 +105,7 @@ export function GamePlayer({ game }: { game: Game }) {
     setNameError(null);
     setSaveStatus("idle");
     setFinalScore(0);
-    setEngineState(INITIAL_ENGINE_STATE);
+    setEngineState(initialEngineState(initialLives));
     engine?.restart();
   };
 
@@ -186,10 +199,12 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="l">Puntuación</div>
             <div className="v">{displayScore.toLocaleString("es-ES")}</div>
           </div>
-          <div className="hud-stat lives">
-            <div className="l">Vidas</div>
-            <div className="v">{"♥ ".repeat(displayLives).trim() || "—"}</div>
-          </div>
+          {showLives && (
+            <div className="hud-stat lives">
+              <div className="l">Vidas</div>
+              <div className="v">{"♥ ".repeat(displayLives).trim() || "—"}</div>
+            </div>
+          )}
           <div className="hud-stat level">
             <div className="l">Nivel</div>
             <div className="v">{String(displayLevel).padStart(2, "0")}</div>
@@ -239,12 +254,12 @@ export function GamePlayer({ game }: { game: Game }) {
               <div className="player-ship" />
             </div>
           )}
-          {hasRealEngine && engineState.phase === "ready" && (
+          {engineMeta && engineState.phase === "ready" && (
             <div className="crt-content z-5 bg-black/60">
               <div>
-                <div className="pixel neon-cyan text-[26px]">ROCAS</div>
+                <div className="pixel neon-cyan text-[26px]">{game.title}</div>
                 <div className="mono mt-3 text-[11px] tracking-[0.16em] text-ink-dim">
-                  ← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR
+                  {engineMeta.controls}
                 </div>
                 <div className="pixel neon-yellow mt-4 text-[12px]">
                   PULSA ESPACIO PARA EMPEZAR
@@ -275,9 +290,7 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
         <div className="crt-bottom">
           <span className="led">SEÑAL OK</span>
-          <span>
-            {game.title} · CRT-83 · 60 HZ
-          </span>
+          <span>{game.title} · CRT-83 · 60 HZ</span>
           <span>CARGA · 1MB</span>
         </div>
       </div>
@@ -323,7 +336,9 @@ export function GamePlayer({ game }: { game: Game }) {
                     className="btn yellow disabled:opacity-60"
                     disabled={saveStatus === "saving"}
                   >
-                    {saveStatus === "saving" ? "GUARDANDO…" : "GUARDAR PUNTUACIÓN"}
+                    {saveStatus === "saving"
+                      ? "GUARDANDO…"
+                      : "GUARDAR PUNTUACIÓN"}
                   </button>
                 </div>
                 {nameError && (
