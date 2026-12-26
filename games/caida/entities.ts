@@ -1,11 +1,17 @@
 import {
+  CHAIN_FACTOR,
+  CLEAN_BOARD_SCORES,
   COLS,
   DROP_MIN,
   DROP_START,
   DROP_STEP,
   KICKS,
+  LINE_SCORES,
+  LINES_PER_LEVEL,
   PIECES,
   ROWS,
+  T_TYPE,
+  TSPIN_SCORES,
 } from "./constants";
 
 // ── Tipos ───────────────────────────────────────────────────────────────────
@@ -139,7 +145,65 @@ export function removeRows(board: Board, rows: number[]): Board {
   return [...empty, ...kept.map((row) => [...row])];
 }
 
+export function isEmpty(board: Board): boolean {
+  return board.every((row) => row.every((cell) => cell === 0));
+}
+
+// ── Puntuación ──────────────────────────────────────────────────────────────
+
+/**
+ * Regla de las 3 esquinas: la T tiene ocupadas al menos 3 de las 4 esquinas de
+ * su matriz. Quien llama comprueba que la última acción fue un giro.
+ */
+export function fillsTCorners(board: Board, piece: Piece): boolean {
+  if (piece.type !== T_TYPE) return false;
+  const { x, y } = piece;
+  const corners = [
+    [x, y],
+    [x + 2, y],
+    [x, y + 2],
+    [x + 2, y + 2],
+  ];
+  return corners.filter(([cx, cy]) => isBlocked(board, cx, cy)).length >= 3;
+}
+
+/** Con más líneas de las que cubre la tabla se usa su último valor. */
+function scoreFor(table: readonly number[], lines: number): number {
+  return table[Math.min(lines, table.length - 1)];
+}
+
+export function tSpinPoints(level: number): number {
+  return TSPIN_SCORES[0] * level;
+}
+
+export type Clear = {
+  lines: number;
+  tSpin: boolean;
+  /** Limpieza difícil justo después de otra difícil. */
+  chained: boolean;
+  /** El tablero ha quedado vacío. */
+  clean: boolean;
+  combo: number;
+};
+
+/** Puntos de una limpieza. `level` es el nivel anterior a quitar las líneas. */
+export function clearPoints(clear: Clear, level: number): number {
+  const table = clear.tSpin ? TSPIN_SCORES : LINE_SCORES;
+  const chain = clear.chained ? CHAIN_FACTOR : 1;
+  const points = Math.round(
+    scoreFor(table, clear.lines) * chain * level * clear.combo,
+  );
+  const bonus = clear.clean
+    ? scoreFor(CLEAN_BOARD_SCORES, clear.lines) * level
+    : 0;
+  return points + bonus;
+}
+
 // ── Nivel ───────────────────────────────────────────────────────────────────
+
+export function levelFor(lines: number): number {
+  return 1 + Math.floor(lines / LINES_PER_LEVEL);
+}
 
 /** Segundos que tarda la pieza en bajar una fila. */
 export function dropInterval(level: number): number {

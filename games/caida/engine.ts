@@ -22,16 +22,23 @@ import {
   W,
 } from "./constants";
 import {
+  clearPoints,
   collides,
   createBag,
   createBoard,
   createPiece,
   dropInterval,
+  fillsTCorners,
+  fullRows,
   ghostY,
+  isEmpty,
+  levelFor,
   mergePiece,
   movePiece,
   pieceCells,
+  removeRows,
   rotatePiece,
+  tSpinPoints,
 } from "./entities";
 import type { Board, Piece, PieceType } from "./entities";
 
@@ -85,6 +92,10 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   let phase: EnginePhase = "ready";
   let score = 0;
   let level = 1;
+  let lines = 0;
+  let combo = 0;
+  // La última limpieza fue difícil: 4 líneas o más, o un giro en T.
+  let chainActive = false;
   let board: Board = createBoard();
   let bag: PieceType[] = createBag();
   let current: Piece = drawPiece();
@@ -92,6 +103,8 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   let dropTimer = 0;
   let lockTimer = 0;
   let lockResets = 0;
+  // La última acción de la pieza fue un giro.
+  let justRotated = false;
 
   // ── Teclas mantenidas ─────────────────────────────────────────────────────
   // Direcciones laterales pulsadas, en orden: manda la última.
@@ -117,17 +130,21 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function resetGame(): void {
     score = 0;
     level = 1;
+    lines = 0;
+    combo = 0;
+    chainActive = false;
     board = createBoard();
     bag = createBag();
     current = drawPiece();
     next = drawPiece();
-    resetPieceTimers();
+    resetPieceState();
   }
 
-  function resetPieceTimers(): void {
+  function resetPieceState(): void {
     dropTimer = 0;
     lockTimer = 0;
     lockResets = 0;
+    justRotated = false;
   }
 
   function releaseKeys(): void {
@@ -153,13 +170,41 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function spawn(): void {
     current = next;
     next = drawPiece();
-    resetPieceTimers();
+    resetPieceState();
     if (collides(board, current)) end();
   }
 
   function lockPiece(): void {
+    const tSpin = justRotated && fillsTCorners(board, current);
     board = mergePiece(board, current);
+    clearLines(tSpin);
     spawn();
+  }
+
+  function clearLines(tSpin: boolean): void {
+    const rows = fullRows(board);
+    if (rows.length === 0) {
+      combo = 0;
+      if (tSpin) addScore(tSpinPoints(level));
+      return;
+    }
+
+    board = removeRows(board, rows);
+    combo++;
+    const hard = tSpin || rows.length >= 4;
+    const clear = {
+      lines: rows.length,
+      tSpin,
+      chained: hard && chainActive,
+      clean: isEmpty(board),
+      combo,
+    };
+    chainActive = hard;
+
+    // El nivel aplicado es el de antes de sumar las líneas.
+    addScore(clearPoints(clear, level));
+    lines += rows.length;
+    level = levelFor(lines);
   }
 
   function addScore(points: number): void {
@@ -177,11 +222,12 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     current = fallen;
     dropTimer = 0;
     lockTimer = 0;
+    justRotated = false;
     return true;
   }
 
   /** Aplica un movimiento lateral o un giro. `null` si no cabía. */
-  function shiftTo(moved: Piece | null): void {
+  function shiftTo(moved: Piece | null, rotated: boolean): void {
     if (!moved) return;
     // Cuenta si estaba apoyada antes de moverse.
     if (isGrounded() && lockResets < LOCK_RESETS) {
@@ -189,14 +235,15 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       lockResets++;
     }
     current = moved;
+    justRotated = rotated;
   }
 
   function moveSide(dir: -1 | 1): void {
-    shiftTo(movePiece(board, current, dir, 0));
+    shiftTo(movePiece(board, current, dir, 0), false);
   }
 
   function rotate(dir: 1 | -1): void {
-    shiftTo(rotatePiece(board, current, dir));
+    shiftTo(rotatePiece(board, current, dir), true);
   }
 
   function softDrop(): void {
@@ -205,6 +252,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
 
   function hardDrop(): void {
     const landing = ghostY(board, current);
+    if (landing > current.y) justRotated = false;
     addScore((landing - current.y) * HARD_DROP_POINTS);
     current = { ...current, y: landing };
     lockPiece();
