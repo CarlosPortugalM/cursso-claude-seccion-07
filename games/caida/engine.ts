@@ -7,6 +7,11 @@ import {
   BOARD_Y,
   CELL,
   COLS,
+  COMBO_SHAKE_BASE,
+  COMBO_SHAKE_FROM,
+  COMBO_SHAKE_MAX,
+  COMBO_SHAKE_STEP,
+  COMBO_SHAKE_TIME,
   DOWN_REPEAT,
   FREEZE_TIME,
   FREEZE_VEIL_ALPHA,
@@ -26,11 +31,15 @@ import {
   PULSE_TIME,
   RIGHT_X,
   ROWS,
+  SHAKES,
   SIDE_DELAY,
   SIDE_REPEAT,
   SOFT_DROP_POINTS,
+  T_TYPE,
   W,
 } from "./constants";
+import { createEffects, drawOutlinedText } from "./effects";
+import type { BannerLine, ColoredBlock } from "./effects";
 import {
   applyPower,
   clearPoints,
@@ -50,10 +59,18 @@ import {
   pieceCenter,
   randomPower,
   removeRows,
+  rowBlocks,
   rotatePiece,
   tSpinPoints,
 } from "./entities";
-import type { Board, Piece, PieceType, Power } from "./entities";
+import type {
+  Board,
+  Clear,
+  Destroyed,
+  Piece,
+  PieceType,
+  Power,
+} from "./entities";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -139,22 +156,6 @@ function drawPowerMark(
   ctx.restore();
 }
 
-/** Texto con contorno negro, para que se lea encima de los bloques. */
-function drawOutlinedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  color: string,
-): void {
-  ctx.lineWidth = 6;
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = PALETTE.background;
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
-}
-
 /** Etiqueta con su valor debajo. `y` es la línea base de la etiqueta. */
 function drawStat(
   ctx: CanvasRenderingContext2D,
@@ -194,6 +195,44 @@ function drawGrid(
   ctx.stroke();
 }
 
+function pointsLine(points: number, size: number): BannerLine {
+  return {
+    text: `+${points.toLocaleString("es-ES")}`,
+    color: PALETTE.flash,
+    size,
+  };
+}
+
+const TSPIN_LINE: BannerLine = {
+  text: "GIRO EN T",
+  color: PALETTE.pieces[T_TYPE],
+  size: 28,
+};
+
+/** Renglones del rótulo de una limpieza, en el orden en que se leen. */
+function clearBanner(clear: Clear, points: number): BannerLine[] {
+  const { lines, combo } = clear;
+  const banner: BannerLine[] = [];
+  if (clear.chained) {
+    banner.push({ text: "ENCADENADO ×1,5", color: PALETTE.chain, size: 18 });
+  }
+  if (clear.tSpin) banner.push(TSPIN_LINE);
+  banner.push({
+    text: lines === 1 ? "1 LÍNEA" : `${lines} LÍNEAS`,
+    color: lines >= 4 ? PALETTE.border : PALETTE.value,
+    size: lines >= 4 ? 34 : 22,
+  });
+  if (combo >= 2) {
+    const size = 22 + Math.min(combo, 8) * 2;
+    banner.push({ text: `COMBO ×${combo}`, color: PALETTE.combo, size });
+  }
+  if (clear.clean) {
+    banner.push({ text: "TABLERO LIMPIO", color: PALETTE.clean, size: 26 });
+  }
+  banner.push(pointsLine(points, 20));
+  return banner;
+}
+
 export const createCaidaEngine: CreateEngine = (callbacks) => {
   // ── Partida ───────────────────────────────────────────────────────────────
   let phase: EnginePhase = "ready";
@@ -216,6 +255,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   let powerPending = false;
   let freezeTimer = 0;
   let pulseTimer = 0;
+  const effects = createEffects();
 
   // ── Teclas mantenidas ─────────────────────────────────────────────────────
   // Direcciones laterales pulsadas, en orden: manda la última.
@@ -247,6 +287,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     powerPending = false;
     freezeTimer = 0;
     pulseTimer = 0;
+    effects.clear();
     board = createBoard();
     bag = createBag();
     current = drawPiece();
@@ -292,30 +333,61 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function lockPiece(): void {
     const tSpin = justRotated && fillsTCorners(board, current);
     board = mergePiece(board, current);
-    if (current.power) triggerPower(current);
-    clearLines(tSpin);
+    // Los textos de una misma pieza van juntos en un solo rótulo.
+    const banner = current.power ? triggerPower(current, current.power) : [];
+    banner.push(...clearLines(tSpin));
+    effects.showBanner(banner);
     spawn();
   }
 
-  function triggerPower(piece: Piece): void {
+  /** Aplica el power-up y devuelve sus renglones del rótulo. */
+  function triggerPower(piece: Piece, power: Power): BannerLine[] {
     const result = applyPower(board, piece);
     board = result.board;
-    addScore(result.destroyed.length * POWER_BLOCK_POINTS * level);
-    if (piece.power === "freeze") freezeTimer = FREEZE_TIME;
+    if (power === "freeze") freezeTimer = FREEZE_TIME;
+
+    const blocks = colored(result.destroyed);
+    effects.burst(blocks);
+    if (power === "tint") effects.fadeBlocks(blocks);
+    if (power === "bomb" || power === "gravity" || power === "ray") {
+      effects.startShake(SHAKES[power].amplitude, SHAKES[power].time);
+    }
+
+    const { name, color } = POWER_INFO[power];
+    const banner: BannerLine[] = [{ text: name, color, size: 28 }];
+    if (blocks.length > 0) {
+      const points = blocks.length * POWER_BLOCK_POINTS * level;
+      addScore(points);
+      banner.push(pointsLine(points, 18));
+    }
+    return banner;
   }
 
-  function clearLines(tSpin: boolean): void {
+  function colored(blocks: Destroyed[]): ColoredBlock[] {
+    return blocks.map(({ x, y, type }) => ({
+      x,
+      y,
+      color: PALETTE.pieces[type],
+    }));
+  }
+
+  /** Quita las filas completas y devuelve los renglones del rótulo. */
+  function clearLines(tSpin: boolean): BannerLine[] {
     const rows = fullRows(board);
     if (rows.length === 0) {
       combo = 0;
-      if (tSpin) addScore(tSpinPoints(level));
-      return;
+      if (!tSpin) return [];
+      const points = tSpinPoints(level);
+      addScore(points);
+      return [TSPIN_LINE, pointsLine(points, 20)];
     }
 
+    effects.flashRows(rows);
+    effects.burst(colored(rowBlocks(board, rows)));
     board = removeRows(board, rows);
     combo++;
     const hard = tSpin || rows.length >= 4;
-    const clear = {
+    const clear: Clear = {
       lines: rows.length,
       tSpin,
       chained: hard && chainActive,
@@ -323,13 +395,30 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       combo,
     };
     chainActive = hard;
+    shakeForClear(clear, hard);
 
     // El nivel aplicado es el de antes de sumar las líneas.
-    addScore(clearPoints(clear, level));
+    const points = clearPoints(clear, level);
+    addScore(points);
     const powersBefore = Math.floor(lines / LINES_PER_POWER);
     lines += rows.length;
     if (Math.floor(lines / LINES_PER_POWER) > powersBefore) powerPending = true;
     level = levelFor(lines);
+    return clearBanner(clear, points);
+  }
+
+  function shakeForClear(clear: Clear, hard: boolean): void {
+    if (clear.clean) {
+      effects.startShake(SHAKES.clean.amplitude, SHAKES.clean.time);
+    } else if (hard) {
+      effects.startShake(SHAKES.hard.amplitude, SHAKES.hard.time);
+    } else if (clear.combo >= COMBO_SHAKE_FROM) {
+      const steps = Math.min(clear.combo, COMBO_SHAKE_MAX);
+      effects.startShake(
+        COMBO_SHAKE_BASE + steps * COMBO_SHAKE_STEP,
+        COMBO_SHAKE_TIME,
+      );
+    }
   }
 
   function addScore(points: number): void {
@@ -418,6 +507,8 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   }
 
   function update(dt: number): void {
+    // Al terminar la partida, los efectos en curso acaban.
+    if (phase === "playing" || phase === "over") effects.update(dt);
     if (phase !== "playing") return;
     pulseTimer = (pulseTimer + dt) % PULSE_TIME;
     updateHeldKeys(dt);
@@ -528,6 +619,18 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     ctx.fillStyle = PALETTE.background;
     ctx.fillRect(0, 0, W, H);
 
+    // La sacudida mueve el tablero, no los paneles.
+    const shake = effects.shakeOffset();
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
+    drawBoard(ctx);
+    ctx.restore();
+
+    drawLeftPanel(ctx);
+    drawRightPanel(ctx);
+  }
+
+  function drawBoard(ctx: CanvasRenderingContext2D): void {
     drawGrid(ctx, BOARD_X, BOARD_Y, COLS, ROWS);
 
     board.forEach((row, r) =>
@@ -559,6 +662,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       drawPowerMark(ctx, current, current.power, BOARD_X, BOARD_Y, alpha);
     }
 
+    effects.drawBlocks(ctx);
     if (freezeTimer > 0) drawFreeze(ctx);
 
     // Por fuera de las celdas, para no tapar los bloques de los bordes.
@@ -566,8 +670,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     ctx.lineWidth = 2;
     ctx.strokeRect(BOARD_X - 1, BOARD_Y - 1, BOARD_W + 2, BOARD_H + 2);
 
-    drawLeftPanel(ctx);
-    drawRightPanel(ctx);
+    effects.drawBanner(ctx);
   }
 
   // ── Fases ─────────────────────────────────────────────────────────────────

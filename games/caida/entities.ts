@@ -139,6 +139,13 @@ export function fullRows(board: Board): number[] {
   );
 }
 
+/** Bloques de esas filas. */
+export function rowBlocks(board: Board, rows: number[]): Destroyed[] {
+  return rows.flatMap((y) =>
+    board[y].flatMap((type, x) => (type === 0 ? [] : [{ x, y, type }])),
+  );
+}
+
 /** Copia del tablero sin esas filas. Las de encima bajan. */
 export function removeRows(board: Board, rows: number[]): Board {
   const kept = board.filter((_, r) => !rows.includes(r));
@@ -156,7 +163,7 @@ export function randomPower(): Power {
   return POWERS[Math.floor(Math.random() * POWERS.length)];
 }
 
-/** Bloque que un power-up ha quitado del tablero. */
+/** Bloque quitado del tablero, con la posición que ocupaba. */
 export type Destroyed = Point & { type: PieceType };
 
 type PowerResult = { board: Board; destroyed: Destroyed[] };

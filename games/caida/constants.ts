@@ -163,6 +163,10 @@ export const PALETTE = {
   value: "#e6e9ff",
   flash: "#fff",
   freeze: "#00f5ff",
+  // Rótulos
+  chain: "#ff7700",
+  combo: "#f5ff00",
+  clean: "#ff006e",
   pieces: [
     "",
     "#00f5ff", // I
