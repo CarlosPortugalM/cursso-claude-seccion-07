@@ -16,6 +16,8 @@ El desarrollo sigue Spec Driven Design con las skills `/spec` (redactar la espec
 npx skills@latest add Klerith/fernando-skills
 ```
 
+Para añadir un juego se usa `/spec-juego` (`.claude/skills/spec-juego/`) en lugar de `/spec`: redacta el spec del motor, el catálogo y el leaderboard. Después se implementa con `/spec-impl`.
+
 ## Comandos
 
 ```bash
@@ -30,8 +32,11 @@ npx prettier --write .   # formatear todo el proyecto
 Un hook `PostToolUse` (`.claude/settings.json` → `.claude/hooks/format-and-lint.sh`) pasa Prettier y `eslint --fix` a cada archivo que Claude edita o crea, en silencio.
 
 No hay framework de tests configurado.
+
 ## Skills
+
 Usa siempre /fronted-design para diseñar la interfaz de usuario.
+
 ## Arquitectura
 
 Next.js 16.5 (App Router, en `app/`) con React 19. El alias `@/*` apunta a la raíz del repositorio.
