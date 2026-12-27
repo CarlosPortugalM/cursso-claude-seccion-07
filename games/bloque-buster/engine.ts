@@ -1,14 +1,18 @@
+import { MAX_SCORE } from "@/lib/scores";
 import type { CreateEngine, EnginePhase, EngineState } from "../types";
 import {
   BALL_SIZE,
   BLOCK_H,
+  BLOCK_POINTS,
   BLOCK_W,
   BORDER,
   DAMAGED_ALPHA,
+  EXPLOSION_TIME,
   FIELD_RIGHT,
   FIELD_W,
   FIELD_X,
   GRAY_HITS,
+  GRAY_POINTS,
   H,
   MAX_STEP,
   PADDLE_H,
@@ -25,9 +29,10 @@ import {
   ballSpeed,
   bounceOffPaddle,
   buildLevel,
+  hitBlock,
   touchesPaddle,
 } from "./entities";
-import type { Ball, Block, Stage } from "./entities";
+import type { Ball, Block, Explosion, Stage } from "./entities";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -65,6 +70,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   let level = 1;
   let stage: Stage = "serve";
   let blocks: Block[] = buildLevel(1);
+  let explosions: Explosion[] = [];
   let paddleX = PADDLE_START_X;
   let ball: Ball = ballOnPaddle(PADDLE_START_X);
   let lastEmitted = INITIAL_STATE;
@@ -85,6 +91,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     lives = START_LIVES;
     level = 1;
     blocks = buildLevel(level);
+    explosions = [];
     paddleX = PADDLE_START_X;
     serve();
   }
@@ -142,6 +149,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   function stepBall(dt: number): void {
     ball = { ...ball, x: ball.x + ball.vx * dt, y: ball.y + ball.vy * dt };
     bounceOffWalls();
+    bounceOffBlocks();
     if (touchesPaddle(ball, paddleX)) {
       ball = bounceOffPaddle(ball, paddleX, ballSpeed(level));
     }
@@ -158,6 +166,30 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     if (ball.y < 0) ball = { ...ball, y: 0, vy: Math.abs(ball.vy) };
   }
 
+  function bounceOffBlocks(): void {
+    const hit = hitBlock(ball, blocks);
+    if (!hit) return;
+    ball = hit.ball;
+    if (hit.block.hits > 0) {
+      blocks = blocks.with(hit.index, hit.block);
+      return;
+    }
+    blocks = blocks.toSpliced(hit.index, 1);
+    const { x, y, color } = hit.block;
+    explosions.push({ x, y, color, elapsed: 0 });
+    addScore(color === "gray" ? GRAY_POINTS : BLOCK_POINTS);
+  }
+
+  function addScore(points: number): void {
+    score = Math.min(MAX_SCORE, score + points);
+  }
+
+  function updateExplosions(dt: number): void {
+    explosions = explosions
+      .map((explosion) => ({ ...explosion, elapsed: explosion.elapsed + dt }))
+      .filter((explosion) => explosion.elapsed < EXPLOSION_TIME);
+  }
+
   function loseBall(): void {
     lives--;
     if (lives === 0) end();
@@ -165,6 +197,8 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   }
 
   function update(dt: number): void {
+    // Al terminar la partida, las explosiones en curso acaban.
+    if (phase === "playing" || phase === "over") updateExplosions(dt);
     if (phase !== "playing") return;
     updatePaddle(dt);
     if (stage === "serve") ball = ballOnPaddle(paddleX);
