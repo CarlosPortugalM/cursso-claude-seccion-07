@@ -32,6 +32,14 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
       lives: 3,
     },
   },
+  serpentina: {
+    load: () =>
+      import("./serpentina/engine").then((m) => m.createSerpentinaEngine),
+    meta: {
+      controls: "FLECHAS O WASD GIRAR · ANTES DE EMPEZAR, ← → CAMBIAN LA FRUTA",
+      lives: 3,
+    },
+  },
 };
 
 export function hasEngine(id: string): boolean {
