@@ -29,3 +29,11 @@ export interface GameEngine {
 }
 
 export type CreateEngine = (callbacks: EngineCallbacks) => GameEngine;
+
+/** Datos del juego que el Reproductor necesita sin cargar el motor. */
+export type EngineMeta = {
+  /** Línea de controles de la pantalla de inicio. */
+  controls: string;
+  /** Vidas iniciales. `null` si el juego no tiene vidas: el HUD las oculta. */
+  lives: number | null;
+};

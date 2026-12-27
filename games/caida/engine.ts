@@ -1,0 +1,897 @@
+import { MAX_SCORE } from "@/lib/scores";
+import type { CreateEngine, EnginePhase, EngineState } from "../types";
+import {
+  BOARD_H,
+  BOARD_W,
+  BOARD_X,
+  BOARD_Y,
+  CELL,
+  COLS,
+  COMBO_SHAKE_BASE,
+  COMBO_SHAKE_FROM,
+  COMBO_SHAKE_MAX,
+  COMBO_SHAKE_STEP,
+  COMBO_SHAKE_TIME,
+  DOWN_REPEAT,
+  FREEZE_TIME,
+  FREEZE_VEIL_ALPHA,
+  GHOST_ALPHA,
+  GLOW,
+  H,
+  HARD_DROP_POINTS,
+  LEFT_X,
+  LINES_PER_POWER,
+  LOCK_DELAY,
+  LOCK_RESETS,
+  NEXT_CELLS,
+  NEXT_Y,
+  PALETTE,
+  POWER_BLOCK_POINTS,
+  POWER_INFO,
+  PULSE_TIME,
+  RIGHT_X,
+  ROWS,
+  SHAKES,
+  SIDE_DELAY,
+  SIDE_REPEAT,
+  SOFT_DROP_POINTS,
+  T_TYPE,
+  W,
+} from "./constants";
+import { createEffects, drawOutlinedText } from "./effects";
+import type { BannerLine, ColoredBlock } from "./effects";
+import {
+  applyPower,
+  clearPoints,
+  collides,
+  createBag,
+  createBoard,
+  createPiece,
+  dropInterval,
+  fillsTCorners,
+  fullRows,
+  ghostY,
+  isEmpty,
+  levelFor,
+  mergePiece,
+  movePiece,
+  pieceCells,
+  pieceCenter,
+  randomPower,
+  removeRows,
+  rowBlocks,
+  rotatePiece,
+  tSpinPoints,
+} from "./entities";
+import type {
+  Board,
+  Clear,
+  Destroyed,
+  Piece,
+  PieceType,
+  Power,
+} from "./entities";
+import { loadSkin, nextSkin, saveSkin } from "./skins";
+import { createSound } from "./sound";
+
+const INITIAL_STATE: EngineState = {
+  phase: "ready",
+  score: 0,
+  lives: 0,
+  level: 1,
+};
+
+// Teclas que harían scroll en la página.
+const SCROLL_KEYS: readonly string[] = [
+  "Space",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+];
+
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.isContentEditable)
+  );
+}
+
+/**
+ * Borde y letra de una pieza con power-up. `x` e `y` son el origen en píxeles
+ * de la rejilla en la que está la pieza.
+ */
+function drawPowerMark(
+  ctx: CanvasRenderingContext2D,
+  piece: Piece,
+  power: Power,
+  x: number,
+  y: number,
+  alpha: number,
+): void {
+  const { color, letter } = POWER_INFO[power];
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  for (const cell of pieceCells(piece)) {
+    ctx.strokeRect(
+      x + cell.x * CELL + 1.5,
+      y + cell.y * CELL + 1.5,
+      CELL - 3,
+      CELL - 3,
+    );
+  }
+  const center = pieceCenter(piece);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 26px monospace";
+  drawOutlinedText(
+    ctx,
+    letter,
+    x + (center.x + 0.5) * CELL,
+    y + (center.y + 0.5) * CELL,
+    color,
+  );
+  ctx.restore();
+}
+
+/** Etiqueta con su valor debajo. `y` es la línea base de la etiqueta. */
+function drawStat(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  value: string,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  ctx.font = "14px monospace";
+  ctx.fillStyle = PALETTE.label;
+  ctx.fillText(label, x, y);
+  ctx.font = `bold ${size}px monospace`;
+  ctx.fillStyle = PALETTE.value;
+  ctx.fillText(value, x, y + size + 6);
+}
+
+/** Líneas de una rejilla de celdas, sin el borde exterior. */
+function drawGrid(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cols: number,
+  rows: number,
+  color: string,
+): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let c = 1; c < cols; c++) {
+    ctx.moveTo(x + c * CELL, y);
+    ctx.lineTo(x + c * CELL, y + rows * CELL);
+  }
+  for (let r = 1; r < rows; r++) {
+    ctx.moveTo(x, y + r * CELL);
+    ctx.lineTo(x + cols * CELL, y + r * CELL);
+  }
+  ctx.stroke();
+}
+
+function pointsLine(points: number, size: number): BannerLine {
+  return {
+    text: `+${points.toLocaleString("es-ES")}`,
+    color: PALETTE.flash,
+    size,
+  };
+}
+
+const TSPIN_LINE: BannerLine = {
+  text: "GIRO EN T",
+  color: PALETTE.pieces[T_TYPE],
+  size: 28,
+};
+
+/** Renglones del rótulo de una limpieza, en el orden en que se leen. */
+function clearBanner(clear: Clear, points: number): BannerLine[] {
+  const { lines, combo } = clear;
+  const banner: BannerLine[] = [];
+  if (clear.chained) {
+    banner.push({ text: "ENCADENADO ×1,5", color: PALETTE.chain, size: 18 });
+  }
+  if (clear.tSpin) banner.push(TSPIN_LINE);
+  banner.push({
+    text: lines === 1 ? "1 LÍNEA" : `${lines} LÍNEAS`,
+    color: lines >= 4 ? PALETTE.border : PALETTE.value,
+    size: lines >= 4 ? 34 : 22,
+  });
+  if (combo >= 2) {
+    const size = 22 + Math.min(combo, 8) * 2;
+    banner.push({ text: `COMBO ×${combo}`, color: PALETTE.combo, size });
+  }
+  if (clear.clean) {
+    banner.push({ text: "TABLERO LIMPIO", color: PALETTE.clean, size: 26 });
+  }
+  banner.push(pointsLine(points, 20));
+  return banner;
+}
+
+export const createCaidaEngine: CreateEngine = (callbacks) => {
+  // ── Partida ───────────────────────────────────────────────────────────────
+  let phase: EnginePhase = "ready";
+  let score = 0;
+  let level = 1;
+  let lines = 0;
+  let combo = 0;
+  // La última limpieza fue difícil: 4 líneas o más, o un giro en T.
+  let chainActive = false;
+  let board: Board = createBoard();
+  let bag: PieceType[] = createBag();
+  let current: Piece = drawPiece();
+  let next: Piece = drawPiece();
+  let dropTimer = 0;
+  let lockTimer = 0;
+  let lockResets = 0;
+  // La última acción de la pieza fue un giro.
+  let justRotated = false;
+  // La próxima pieza que entre en "SIGUIENTE" llevará un power-up.
+  let powerPending = false;
+  let freezeTimer = 0;
+  let pulseTimer = 0;
+  const effects = createEffects();
+
+  // ── Preferencias ──────────────────────────────────────────────────────────
+  // No se reinician con la partida.
+  let skin = loadSkin();
+  const sound = createSound();
+
+  // ── Teclas mantenidas ─────────────────────────────────────────────────────
+  // Direcciones laterales pulsadas, en orden: manda la última.
+  let sides: (-1 | 1)[] = [];
+  let sideTimer = 0;
+  let downHeld = false;
+  let downTimer = 0;
+
+  // ── Conexión con el canvas ────────────────────────────────────────────────
+  let canvas: HTMLCanvasElement | null = null;
+  let ctx: CanvasRenderingContext2D | null = null;
+  let rafId: number | null = null;
+  let lastTime: number | null = null;
+  let needsRedraw = false;
+  let dprQuery: MediaQueryList | null = null;
+  let lastEmitted: EngineState = INITIAL_STATE;
+
+  function drawPiece(power: Power | null = null): Piece {
+    if (bag.length === 0) bag = createBag();
+    return createPiece(bag.pop()!, power);
+  }
+
+  function resetGame(): void {
+    score = 0;
+    level = 1;
+    lines = 0;
+    combo = 0;
+    chainActive = false;
+    powerPending = false;
+    freezeTimer = 0;
+    pulseTimer = 0;
+    effects.clear();
+    board = createBoard();
+    bag = createBag();
+    current = drawPiece();
+    next = drawPiece();
+    resetPieceState();
+  }
+
+  function resetPieceState(): void {
+    dropTimer = 0;
+    lockTimer = 0;
+    lockResets = 0;
+    justRotated = false;
+  }
+
+  function releaseKeys(): void {
+    sides = [];
+    downHeld = false;
+  }
+
+  function emit(): void {
+    const state: EngineState = { phase, score, lives: 0, level };
+    if (
+      state.phase === lastEmitted.phase &&
+      state.score === lastEmitted.score &&
+      state.level === lastEmitted.level
+    ) {
+      return;
+    }
+    lastEmitted = state;
+    callbacks.onState(state);
+  }
+
+  // ── Reglas ────────────────────────────────────────────────────────────────
+
+  function spawn(): void {
+    current = next;
+    next = drawPiece(powerPending ? randomPower() : null);
+    powerPending = false;
+    resetPieceState();
+    if (collides(board, current)) end();
+  }
+
+  function lockPiece(): void {
+    const tSpin = justRotated && fillsTCorners(board, current);
+    board = mergePiece(board, current);
+    // Los textos de una misma pieza van juntos en un solo rótulo.
+    const banner = current.power ? triggerPower(current, current.power) : [];
+    banner.push(...clearLines(tSpin));
+    effects.showBanner(banner);
+    spawn();
+  }
+
+  /** Aplica el power-up y devuelve sus renglones del rótulo. */
+  function triggerPower(piece: Piece, power: Power): BannerLine[] {
+    const result = applyPower(board, piece);
+    board = result.board;
+    if (power === "freeze") freezeTimer = FREEZE_TIME;
+
+    sound.playPower(power);
+    const blocks = colored(result.destroyed);
+    effects.burst(blocks);
+    if (power === "tint") effects.fadeBlocks(blocks);
+    if (power === "bomb" || power === "gravity" || power === "ray") {
+      effects.startShake(SHAKES[power].amplitude, SHAKES[power].time);
+    }
+
+    const { name, color } = POWER_INFO[power];
+    const banner: BannerLine[] = [{ text: name, color, size: 28 }];
+    if (blocks.length > 0) {
+      const points = blocks.length * POWER_BLOCK_POINTS * level;
+      addScore(points);
+      banner.push(pointsLine(points, 18));
+    }
+    return banner;
+  }
+
+  function colored(blocks: Destroyed[]): ColoredBlock[] {
+    return blocks.map(({ x, y, type }) => ({
+      x,
+      y,
+      color: skin.colors[type],
+    }));
+  }
+
+  /** Quita las filas completas y devuelve los renglones del rótulo. */
+  function clearLines(tSpin: boolean): BannerLine[] {
+    const rows = fullRows(board);
+    if (rows.length === 0) {
+      combo = 0;
+      if (!tSpin) return [];
+      const points = tSpinPoints(level);
+      addScore(points);
+      sound.playTSpin();
+      return [TSPIN_LINE, pointsLine(points, 20)];
+    }
+
+    effects.flashRows(rows);
+    effects.burst(colored(rowBlocks(board, rows)));
+    board = removeRows(board, rows);
+    combo++;
+    const hard = tSpin || rows.length >= 4;
+    const clear: Clear = {
+      lines: rows.length,
+      tSpin,
+      chained: hard && chainActive,
+      clean: isEmpty(board),
+      combo,
+    };
+    chainActive = hard;
+    shakeForClear(clear, hard);
+    sound.playClear(clear);
+
+    // El nivel aplicado es el de antes de sumar las líneas.
+    const points = clearPoints(clear, level);
+    addScore(points);
+    const powersBefore = Math.floor(lines / LINES_PER_POWER);
+    lines += rows.length;
+    if (Math.floor(lines / LINES_PER_POWER) > powersBefore) powerPending = true;
+    level = levelFor(lines);
+    return clearBanner(clear, points);
+  }
+
+  function shakeForClear(clear: Clear, hard: boolean): void {
+    if (clear.clean) {
+      effects.startShake(SHAKES.clean.amplitude, SHAKES.clean.time);
+    } else if (hard) {
+      effects.startShake(SHAKES.hard.amplitude, SHAKES.hard.time);
+    } else if (clear.combo >= COMBO_SHAKE_FROM) {
+      const steps = Math.min(clear.combo, COMBO_SHAKE_MAX);
+      effects.startShake(
+        COMBO_SHAKE_BASE + steps * COMBO_SHAKE_STEP,
+        COMBO_SHAKE_TIME,
+      );
+    }
+  }
+
+  function addScore(points: number): void {
+    score = Math.min(MAX_SCORE, score + points);
+  }
+
+  function isGrounded(): boolean {
+    return movePiece(board, current, 0, 1) === null;
+  }
+
+  /** Baja una fila si puede. Bajar pone a 0 la caída y el margen de fijado. */
+  function stepDown(): boolean {
+    const fallen = movePiece(board, current, 0, 1);
+    if (!fallen) return false;
+    current = fallen;
+    dropTimer = 0;
+    lockTimer = 0;
+    justRotated = false;
+    return true;
+  }
+
+  /** Aplica un movimiento lateral o un giro. `null` si no cabía. */
+  function shiftTo(moved: Piece | null, rotated: boolean): void {
+    if (!moved) return;
+    // Cuenta si estaba apoyada antes de moverse.
+    if (isGrounded() && lockResets < LOCK_RESETS) {
+      lockTimer = 0;
+      lockResets++;
+    }
+    current = moved;
+    justRotated = rotated;
+  }
+
+  function moveSide(dir: -1 | 1): void {
+    shiftTo(movePiece(board, current, dir, 0), false);
+  }
+
+  function rotate(dir: 1 | -1): void {
+    shiftTo(rotatePiece(board, current, dir), true);
+  }
+
+  function softDrop(): void {
+    if (stepDown()) addScore(SOFT_DROP_POINTS);
+  }
+
+  function hardDrop(): void {
+    const landing = ghostY(board, current);
+    if (landing > current.y) justRotated = false;
+    addScore((landing - current.y) * HARD_DROP_POINTS);
+    current = { ...current, y: landing };
+    lockPiece();
+  }
+
+  function updateHeldKeys(dt: number): void {
+    const side = sides.at(-1);
+    if (side) {
+      sideTimer -= dt;
+      while (sideTimer <= 0) {
+        sideTimer += SIDE_REPEAT;
+        moveSide(side);
+      }
+    }
+    if (downHeld) {
+      downTimer -= dt;
+      while (downTimer <= 0) {
+        downTimer += DOWN_REPEAT;
+        softDrop();
+      }
+    }
+  }
+
+  function updateFall(dt: number): void {
+    if (isGrounded()) {
+      dropTimer = 0;
+      lockTimer += dt;
+      if (lockTimer >= LOCK_DELAY) lockPiece();
+      return;
+    }
+    dropTimer += dt;
+    const interval = dropInterval(level);
+    if (dropTimer >= interval) {
+      const rest = dropTimer - interval;
+      stepDown();
+      dropTimer = rest;
+    }
+  }
+
+  function update(dt: number): void {
+    // Al terminar la partida, los efectos en curso acaban.
+    if (phase === "playing" || phase === "over") effects.update(dt);
+    if (phase !== "playing") return;
+    pulseTimer = (pulseTimer + dt) % PULSE_TIME;
+    updateHeldKeys(dt);
+    // Congelar detiene la caída y el margen de fijado.
+    if (freezeTimer > 0) freezeTimer = Math.max(0, freezeTimer - dt);
+    else updateFall(dt);
+    emit();
+  }
+
+  // ── Dibujo ────────────────────────────────────────────────────────────────
+
+  function drawBlock(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    type: PieceType,
+  ): void {
+    skin.drawBlock(ctx, x, y, skin.colors[type]);
+  }
+
+  function setGlow(ctx: CanvasRenderingContext2D, type: PieceType): void {
+    if (!skin.glow) return;
+    ctx.shadowColor = skin.colors[type];
+    ctx.shadowBlur = GLOW;
+  }
+
+  function drawPieceCells(ctx: CanvasRenderingContext2D, piece: Piece): void {
+    for (const { x, y } of pieceCells(piece)) {
+      drawBlock(ctx, BOARD_X + x * CELL, BOARD_Y + y * CELL, piece.type);
+    }
+  }
+
+  function drawPowerGhost(
+    ctx: CanvasRenderingContext2D,
+    ghost: Piece,
+    power: Power,
+  ): void {
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = POWER_INFO[power].color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    for (const { x, y } of pieceCells(ghost)) {
+      ctx.strokeRect(
+        BOARD_X + x * CELL + 2.5,
+        BOARD_Y + y * CELL + 2.5,
+        CELL - 5,
+        CELL - 5,
+      );
+    }
+  }
+
+  function drawFreeze(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.globalAlpha = FREEZE_VEIL_ALPHA;
+    ctx.fillStyle = PALETTE.freeze;
+    ctx.fillRect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "center";
+    ctx.font = "bold 20px monospace";
+    drawOutlinedText(
+      ctx,
+      `CONGELADO ${freezeTimer.toFixed(1)}s`,
+      BOARD_X + BOARD_W / 2,
+      BOARD_Y + 28,
+      PALETTE.freeze,
+    );
+    ctx.restore();
+  }
+
+  function drawLeftPanel(ctx: CanvasRenderingContext2D): void {
+    ctx.textAlign = "right";
+    drawStat(ctx, "LÍNEAS", String(lines), LEFT_X, 44, 34);
+    drawStat(ctx, "COMBO", combo >= 2 ? `×${combo}` : "—", LEFT_X, 124, 34);
+    if (chainActive) {
+      ctx.font = "bold 18px monospace";
+      ctx.fillStyle = PALETTE.value;
+      ctx.fillText("ENCADENADO", LEFT_X, 206);
+    }
+    ctx.font = "14px monospace";
+    ctx.fillStyle = PALETTE.label;
+    const soundState = sound.isMuted() ? "NO" : "SÍ";
+    ctx.fillText(`SONIDO ${soundState} · M`, LEFT_X, 548);
+    ctx.fillText(`SKIN ${skin.name} · K`, LEFT_X, 572);
+  }
+
+  /** Texto de "CARGA", en uno o dos renglones para que quepa en el panel. */
+  function chargeText(): [string, string?] {
+    if (current.power) {
+      return [`HABILIDAD ${POWER_INFO[current.power].name}`, "ACTIVA"];
+    }
+    if (next.power) return [`${POWER_INFO[next.power].name} SIGUIENTE`];
+    const left = LINES_PER_POWER - (lines % LINES_PER_POWER);
+    return [left === 1 ? "EN 1 LÍNEA" : `EN ${left} LÍNEAS`];
+  }
+
+  function drawRightPanel(ctx: CanvasRenderingContext2D): void {
+    ctx.textAlign = "left";
+    ctx.font = "14px monospace";
+    ctx.fillStyle = PALETTE.label;
+    ctx.fillText("SIGUIENTE", RIGHT_X, 44);
+
+    const side = NEXT_CELLS * CELL;
+    drawGrid(ctx, RIGHT_X, NEXT_Y, NEXT_CELLS, NEXT_CELLS, skin.grid);
+    ctx.strokeStyle = skin.grid;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(RIGHT_X, NEXT_Y, side, side);
+
+    // Encajada en la rejilla y lo más centrada posible.
+    const free = NEXT_CELLS - next.shape.length;
+    const placed = { ...next, x: Math.floor(free / 2), y: Math.ceil(free / 2) };
+    ctx.save();
+    setGlow(ctx, next.type);
+    for (const { x, y } of pieceCells(placed)) {
+      drawBlock(ctx, RIGHT_X + x * CELL, NEXT_Y + y * CELL, next.type);
+    }
+    ctx.restore();
+    if (next.power) {
+      drawPowerMark(ctx, placed, next.power, RIGHT_X, NEXT_Y, 1);
+    }
+
+    const [charge, chargeRest] = chargeText();
+    drawStat(ctx, "CARGA", charge, RIGHT_X, 206, 18);
+    if (chargeRest) ctx.fillText(chargeRest, RIGHT_X, 254);
+  }
+
+  function draw(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = PALETTE.background;
+    ctx.fillRect(0, 0, W, H);
+
+    // La sacudida mueve el tablero, no los paneles.
+    const shake = effects.shakeOffset();
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
+    drawBoard(ctx);
+    ctx.restore();
+
+    drawLeftPanel(ctx);
+    drawRightPanel(ctx);
+  }
+
+  function drawBoard(ctx: CanvasRenderingContext2D): void {
+    drawGrid(ctx, BOARD_X, BOARD_Y, COLS, ROWS, skin.grid);
+
+    board.forEach((row, r) =>
+      row.forEach((cell, c) => {
+        if (cell !== 0) {
+          drawBlock(ctx, BOARD_X + c * CELL, BOARD_Y + r * CELL, cell);
+        }
+      }),
+    );
+
+    const landing = ghostY(board, current);
+    if (landing !== current.y) {
+      ctx.save();
+      ctx.globalAlpha = GHOST_ALPHA;
+      const ghost = { ...current, y: landing };
+      drawPieceCells(ctx, ghost);
+      if (current.power) drawPowerGhost(ctx, ghost, current.power);
+      ctx.restore();
+    }
+
+    ctx.save();
+    setGlow(ctx, current.type);
+    drawPieceCells(ctx, current);
+    ctx.restore();
+    if (current.power) {
+      const wave = Math.sin((pulseTimer / PULSE_TIME) * Math.PI * 2);
+      const alpha = 0.75 + 0.25 * wave;
+      drawPowerMark(ctx, current, current.power, BOARD_X, BOARD_Y, alpha);
+    }
+
+    effects.drawBlocks(ctx);
+    if (freezeTimer > 0) drawFreeze(ctx);
+
+    // Por fuera de las celdas, para no tapar los bloques de los bordes.
+    ctx.strokeStyle = PALETTE.border;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(BOARD_X - 1, BOARD_Y - 1, BOARD_W + 2, BOARD_H + 2);
+
+    effects.drawBanner(ctx);
+  }
+
+  // ── Fases ─────────────────────────────────────────────────────────────────
+
+  function start(): void {
+    phase = "playing";
+    lastTime = null;
+    sound.resume();
+    emit();
+  }
+
+  function pause(): void {
+    if (phase !== "playing") return;
+    phase = "paused";
+    releaseKeys();
+    sound.suspend();
+    emit();
+  }
+
+  function resume(): void {
+    if (phase !== "paused") return;
+    phase = "playing";
+    lastTime = null;
+    sound.resume();
+    emit();
+  }
+
+  function end(): void {
+    if (phase === "over") return;
+    phase = "over";
+    releaseKeys();
+    emit();
+    callbacks.onGameOver(score);
+  }
+
+  function restart(): void {
+    resetGame();
+    releaseKeys();
+    phase = "ready";
+    lastTime = null;
+    emit();
+  }
+
+  // ── Teclado ───────────────────────────────────────────────────────────────
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (phase === "over" || isTyping(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (SCROLL_KEYS.includes(event.code)) event.preventDefault();
+    if (event.repeat) return;
+
+    if (event.code === "KeyP" || event.code === "Escape") {
+      if (phase === "playing") pause();
+      else resume();
+      return;
+    }
+    if (event.code === "KeyK") {
+      changeSkin();
+      return;
+    }
+    if (event.code === "KeyM") {
+      sound.toggleMuted();
+      // En pausa no se dibuja: se pide una imagen con el cambio.
+      needsRedraw = true;
+      return;
+    }
+    if (phase === "ready") {
+      if (event.code === "Space") start();
+      return;
+    }
+    if (phase === "playing") {
+      onGameKey(event.code);
+      emit();
+    }
+  }
+
+  function changeSkin(): void {
+    skin = nextSkin(skin);
+    saveSkin(skin);
+    needsRedraw = true;
+  }
+
+  function onGameKey(code: string): void {
+    switch (code) {
+      case "ArrowLeft":
+        pressSide(-1);
+        break;
+      case "ArrowRight":
+        pressSide(1);
+        break;
+      case "ArrowDown":
+        downHeld = true;
+        downTimer = DOWN_REPEAT;
+        softDrop();
+        break;
+      case "ArrowUp":
+      case "KeyX":
+        rotate(1);
+        break;
+      case "KeyZ":
+        rotate(-1);
+        break;
+      case "Space":
+        hardDrop();
+        break;
+    }
+  }
+
+  function pressSide(dir: -1 | 1): void {
+    sides = [...sides.filter((side) => side !== dir), dir];
+    sideTimer = SIDE_DELAY;
+    moveSide(dir);
+  }
+
+  function releaseSide(dir: -1 | 1): void {
+    // Al soltar la que manda, la otra vuelve a esperar antes de repetir.
+    if (sides.at(-1) === dir) sideTimer = SIDE_DELAY;
+    sides = sides.filter((side) => side !== dir);
+  }
+
+  function onKeyup(event: KeyboardEvent): void {
+    if (event.code === "ArrowLeft") releaseSide(-1);
+    else if (event.code === "ArrowRight") releaseSide(1);
+    else if (event.code === "ArrowDown") downHeld = false;
+  }
+
+  function onVisibilityChange(): void {
+    if (document.hidden) pause();
+  }
+
+  // ── Canvas ────────────────────────────────────────────────────────────────
+
+  function resizeCanvas(): void {
+    if (!canvas || !ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    needsRedraw = true;
+  }
+
+  // Si la ventana pasa a una pantalla con otra densidad, se rehace el buffer.
+  function watchDpr(): void {
+    unwatchDpr();
+    dprQuery = window.matchMedia(
+      `(resolution: ${window.devicePixelRatio || 1}dppx)`,
+    );
+    dprQuery.addEventListener("change", onDprChange);
+  }
+
+  function unwatchDpr(): void {
+    dprQuery?.removeEventListener("change", onDprChange);
+    dprQuery = null;
+  }
+
+  function onDprChange(): void {
+    watchDpr();
+    resizeCanvas();
+  }
+
+  function attach(target: HTMLCanvasElement): void {
+    if (canvas === target) return;
+    detach();
+
+    ctx = target.getContext("2d");
+    if (!ctx) return;
+    canvas = target;
+    resizeCanvas();
+
+    window.addEventListener("keydown", onKeydown);
+    window.addEventListener("keyup", onKeyup);
+    // Sin foco no llega el keyup, y la tecla se quedaría pulsada.
+    window.addEventListener("blur", releaseKeys);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    watchDpr();
+
+    lastTime = null;
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function detach(): void {
+    if (!canvas) return;
+    pause();
+    sound.close();
+
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+
+    window.removeEventListener("keydown", onKeydown);
+    window.removeEventListener("keyup", onKeyup);
+    window.removeEventListener("blur", releaseKeys);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    unwatchDpr();
+
+    canvas = null;
+    ctx = null;
+  }
+
+  function loop(time: number): void {
+    const dt = lastTime === null ? 0 : Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+
+    update(dt);
+
+    // En pausa la imagen queda congelada, salvo que se pida un dibujo.
+    if (ctx && (phase !== "paused" || needsRedraw)) {
+      draw(ctx);
+      needsRedraw = false;
+    }
+
+    if (canvas) rafId = requestAnimationFrame(loop);
+  }
+
+  return { attach, detach, pause, resume, end, restart };
+};
