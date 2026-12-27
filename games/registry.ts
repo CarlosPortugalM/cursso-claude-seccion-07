@@ -24,6 +24,14 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
       lives: null,
     },
   },
+  "bloque-buster": {
+    load: () =>
+      import("./bloque-buster/engine").then((m) => m.createBloqueBusterEngine),
+    meta: {
+      controls: "← → O RATÓN MOVER · ESPACIO O CLIC SACAR · M SONIDO",
+      lives: 3,
+    },
+  },
 };
 
 export function hasEngine(id: string): boolean {
