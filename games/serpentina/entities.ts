@@ -21,7 +21,8 @@ export type Fruit = Cell & { sprite: number };
 export type BonusFruit = Fruit & { timeLeft: number };
 export type FruitStyle = "pixel" | "flat" | "real";
 
-const STEPS: Readonly<Record<Direction, Readonly<Cell>>> = {
+/** Avance de una celda en cada dirección. */
+export const STEPS: Readonly<Record<Direction, Readonly<Cell>>> = {
   up: { col: 0, row: -1 },
   down: { col: 0, row: 1 },
   left: { col: -1, row: 0 },

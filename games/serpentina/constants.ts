@@ -17,6 +17,9 @@ export const MAX_QUEUED_TURNS = 2;
 
 export const SEGMENT_SIZE = 36;
 export const EYE_SIZE = 6;
+/** Distancia del centro de la cabeza a los ojos, hacia delante y a cada lado. */
+export const EYE_FORWARD = 10;
+export const EYE_SIDE = 9;
 export const BODY_ALPHA = 0.75;
 
 // ── Velocidad y nivel ───────────────────────────────────────────────────────
