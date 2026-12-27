@@ -13,7 +13,15 @@ import {
   SEGMENT_SIZE,
   W,
 } from "./constants";
-import { createSnake, STEPS } from "./entities";
+import {
+  bitesItself,
+  createSnake,
+  intervalFor,
+  moveSnake,
+  nextCell,
+  queueTurn,
+  STEPS,
+} from "./entities";
 import type { Cell, Direction } from "./entities";
 
 // SERPENTINA no tiene vidas: siempre se emite 0.
@@ -33,6 +41,17 @@ const SCROLL_KEYS: readonly string[] = [
   "ArrowDown",
 ];
 
+const TURN_KEYS: Readonly<Partial<Record<string, Direction>>> = {
+  ArrowUp: "up",
+  KeyW: "up",
+  ArrowDown: "down",
+  KeyS: "down",
+  ArrowLeft: "left",
+  KeyA: "left",
+  ArrowRight: "right",
+  KeyD: "right",
+};
+
 function isTyping(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -49,6 +68,11 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   let level = 1;
   let snake: Cell[] = createSnake();
   let direction: Direction = "right";
+  let turns: readonly Direction[] = [];
+  /** Segundos acumulados desde el último avance. */
+  let elapsed = 0;
+  /** Si la partida terminó con una mordida: la serpiente se ve magenta. */
+  let bitten = false;
   let lastEmitted = INITIAL_STATE;
 
   // Canvas
@@ -56,6 +80,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   let ctx: CanvasRenderingContext2D | null = null;
   let dprQuery: MediaQueryList | null = null;
   let rafId: number | null = null;
+  let lastTime: number | null = null;
   let needsRedraw = false;
 
   function resetGame(): void {
@@ -63,6 +88,9 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     level = 1;
     snake = createSnake();
     direction = "right";
+    turns = [];
+    elapsed = 0;
+    bitten = false;
   }
 
   function emit(): void {
@@ -76,6 +104,33 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     }
     lastEmitted = state;
     callbacks.onState(state);
+  }
+
+  // ── Reglas ────────────────────────────────────────────────────────────────
+
+  /** Avanza una celda y gasta un giro de la cola, si lo hay. */
+  function step(): void {
+    direction = turns[0] ?? direction;
+    turns = turns.slice(1);
+
+    const target = nextCell(snake[0], direction);
+    if (bitesItself(snake, target)) {
+      bitten = true;
+      end();
+      return;
+    }
+    snake = moveSnake(snake, target, false);
+  }
+
+  function update(dt: number): void {
+    if (phase !== "playing") return;
+    elapsed += dt;
+    // `dt` es menor que el intervalo mínimo: basta un avance por frame.
+    const interval = intervalFor(level);
+    if (elapsed >= interval) {
+      elapsed -= interval;
+      step();
+    }
   }
 
   // ── Dibujo ────────────────────────────────────────────────────────────────
@@ -114,12 +169,13 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
 
   function drawSnake(ctx: CanvasRenderingContext2D): void {
     const [head, ...body] = snake;
-    ctx.fillStyle = PALETTE.snake;
+    const color = bitten ? PALETTE.bitten : PALETTE.snake;
+    ctx.fillStyle = color;
     ctx.globalAlpha = BODY_ALPHA;
     for (const segment of body) drawSegment(ctx, segment);
     ctx.globalAlpha = 1;
 
-    ctx.shadowColor = PALETTE.snake;
+    ctx.shadowColor = color;
     ctx.shadowBlur = GLOW;
     drawSegment(ctx, head);
     ctx.shadowBlur = 0;
@@ -137,18 +193,21 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
 
   function start(): void {
     phase = "playing";
+    lastTime = null;
     emit();
   }
 
   function pause(): void {
     if (phase !== "playing") return;
     phase = "paused";
+    turns = [];
     emit();
   }
 
   function resume(): void {
     if (phase !== "paused") return;
     phase = "playing";
+    lastTime = null;
     emit();
   }
 
@@ -178,7 +237,12 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
       else resume();
       return;
     }
-    if (phase === "ready" && event.code === "Space") start();
+    if (phase === "ready") {
+      if (event.code === "Space") start();
+      return;
+    }
+    const turn = TURN_KEYS[event.code];
+    if (phase === "playing" && turn) turns = queueTurn(turns, direction, turn);
   }
 
   function onVisibilityChange(): void {
@@ -228,6 +292,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     document.addEventListener("visibilitychange", onVisibilityChange);
     watchDpr();
 
+    lastTime = null;
     rafId = requestAnimationFrame(loop);
   }
 
@@ -246,7 +311,12 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     ctx = null;
   }
 
-  function loop(): void {
+  function loop(time: number): void {
+    const dt = lastTime === null ? 0 : Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+
+    update(dt);
+
     // En pausa la imagen queda congelada, salvo que se pida un dibujo.
     if (ctx && (phase !== "paused" || needsRedraw)) {
       draw(ctx);
