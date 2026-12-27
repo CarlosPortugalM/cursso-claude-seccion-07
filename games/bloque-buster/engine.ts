@@ -10,6 +10,7 @@ import {
   FIELD_X,
   GRAY_HITS,
   H,
+  MAX_STEP,
   PADDLE_H,
   PADDLE_SPEED,
   PADDLE_START_X,
@@ -19,8 +20,14 @@ import {
   START_LIVES,
   W,
 } from "./constants";
-import { ballOnPaddle, buildLevel } from "./entities";
-import type { Ball, Block } from "./entities";
+import {
+  ballOnPaddle,
+  ballSpeed,
+  bounceOffPaddle,
+  buildLevel,
+  touchesPaddle,
+} from "./entities";
+import type { Ball, Block, Stage } from "./entities";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -56,6 +63,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
+  let stage: Stage = "serve";
   let blocks: Block[] = buildLevel(1);
   let paddleX = PADDLE_START_X;
   let ball: Ball = ballOnPaddle(PADDLE_START_X);
@@ -78,7 +86,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     level = 1;
     blocks = buildLevel(level);
     paddleX = PADDLE_START_X;
-    ball = ballOnPaddle(paddleX);
+    serve();
   }
 
   function emit(): void {
@@ -107,10 +115,60 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     movePaddleTo(paddleX + (Number(right) - Number(left)) * PADDLE_SPEED * dt);
   }
 
+  /** Deja la pelota pegada a la paleta, a la espera del saque. */
+  function serve(): void {
+    stage = "serve";
+    ball = ballOnPaddle(paddleX);
+  }
+
+  /** Acción de `Espacio`. Con la pelota en juego no hace nada. */
+  function act(): void {
+    if (stage === "serve") {
+      ball = { ...ball, vx: 0, vy: -ballSpeed(level) };
+      stage = "rally";
+    }
+  }
+
+  /** Divide el avance del frame para que la pelota no atraviese nada. */
+  function updateBall(dt: number): void {
+    const steps = Math.max(1, Math.ceil((ballSpeed(level) * dt) / MAX_STEP));
+    for (let i = 0; i < steps; i++) {
+      stepBall(dt / steps);
+      // Pelota perdida: se descartan los pasos que quedan.
+      if (phase !== "playing" || stage !== "rally") return;
+    }
+  }
+
+  function stepBall(dt: number): void {
+    ball = { ...ball, x: ball.x + ball.vx * dt, y: ball.y + ball.vy * dt };
+    bounceOffWalls();
+    if (touchesPaddle(ball, paddleX)) {
+      ball = bounceOffPaddle(ball, paddleX, ballSpeed(level));
+    }
+    if (ball.y > H) loseBall();
+  }
+
+  function bounceOffWalls(): void {
+    const maxX = FIELD_RIGHT - BALL_SIZE;
+    if (ball.x < FIELD_X) {
+      ball = { ...ball, x: FIELD_X, vx: Math.abs(ball.vx) };
+    } else if (ball.x > maxX) {
+      ball = { ...ball, x: maxX, vx: -Math.abs(ball.vx) };
+    }
+    if (ball.y < 0) ball = { ...ball, y: 0, vy: Math.abs(ball.vy) };
+  }
+
+  function loseBall(): void {
+    lives--;
+    if (lives === 0) end();
+    else serve();
+  }
+
   function update(dt: number): void {
     if (phase !== "playing") return;
     updatePaddle(dt);
-    ball = ballOnPaddle(paddleX);
+    if (stage === "serve") ball = ballOnPaddle(paddleX);
+    else updateBall(dt);
     emit();
   }
 
@@ -200,7 +258,9 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
       if (event.code === "Space") start();
       return;
     }
-    if (phase === "playing") heldKeys.add(event.code);
+    if (phase !== "playing") return;
+    if (event.code === "Space") act();
+    else heldKeys.add(event.code);
   }
 
   function onKeyup(event: KeyboardEvent): void {
