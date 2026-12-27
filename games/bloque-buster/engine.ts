@@ -10,6 +10,7 @@ import {
   FIELD_X,
   GRAY_POINTS,
   H,
+  LEFT_X,
   MAX_STEP,
   PADDLE_SPEED,
   PADDLE_START_X,
@@ -28,6 +29,7 @@ import {
   touchesPaddle,
 } from "./entities";
 import type { Ball, Block, Explosion, Stage } from "./entities";
+import { createSound } from "./sound";
 import { createSprites } from "./sprites";
 
 const INITIAL_STATE: EngineState = {
@@ -88,6 +90,8 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   const sprites = createSprites(() => {
     needsRedraw = true;
   });
+
+  const sound = createSound();
 
   function resetGame(): void {
     score = 0;
@@ -169,18 +173,22 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     }
     if (touchesPaddle(ball, paddleX)) {
       ball = bounceOffPaddle(ball, paddleX, ballSpeed(level));
+      sound.playBounce();
     }
     if (ball.y > H) loseBall();
   }
 
   function bounceOffWalls(): void {
     const maxX = FIELD_RIGHT - BALL_SIZE;
+    const before = ball;
     if (ball.x < FIELD_X) {
       ball = { ...ball, x: FIELD_X, vx: Math.abs(ball.vx) };
     } else if (ball.x > maxX) {
       ball = { ...ball, x: maxX, vx: -Math.abs(ball.vx) };
     }
     if (ball.y < 0) ball = { ...ball, y: 0, vy: Math.abs(ball.vy) };
+    // En una esquina rebota en dos bordes, pero suena una vez.
+    if (ball !== before) sound.playBounce();
   }
 
   function bounceOffBlocks(): void {
@@ -189,9 +197,11 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ball = hit.ball;
     if (hit.block.hits > 0) {
       blocks = blocks.with(hit.index, hit.block);
+      sound.playBounce();
       return;
     }
     blocks = blocks.toSpliced(hit.index, 1);
+    sound.playBreak();
     const { x, y, color } = hit.block;
     explosions.push({ x, y, color, elapsed: 0 });
     addScore(color === "gray" ? GRAY_POINTS : BLOCK_POINTS);
@@ -236,10 +246,22 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ctx.fillRect(FIELD_X, 0, FIELD_W, BORDER);
   }
 
+  function drawLeftPanel(ctx: CanvasRenderingContext2D): void {
+    ctx.textAlign = "right";
+    ctx.font = "14px monospace";
+    ctx.fillStyle = PALETTE.label;
+    ctx.fillText("BLOQUES", LEFT_X, 44);
+    ctx.font = "bold 34px monospace";
+    ctx.fillStyle = PALETTE.value;
+    ctx.fillText(String(blocks.length), LEFT_X, 80);
+  }
+
   function drawRightPanel(ctx: CanvasRenderingContext2D): void {
     ctx.textAlign = "left";
-    ctx.font = "12px monospace";
+    ctx.font = "14px monospace";
     ctx.fillStyle = PALETTE.label;
+    ctx.fillText(`SONIDO ${sound.isMuted() ? "NO" : "SÍ"} · M`, RIGHT_X, 44);
+    ctx.font = "12px monospace";
     ctx.fillText("SPRITES: PETRAHEIM", RIGHT_X, 572);
   }
 
@@ -265,6 +287,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     for (const explosion of explosions) sprites.drawExplosion(ctx, explosion);
     sprites.drawPaddle(ctx, paddleX);
     sprites.drawBall(ctx, ball);
+    drawLeftPanel(ctx);
     drawRightPanel(ctx);
 
     if (stage === "cleared") drawNotice(ctx);
@@ -275,6 +298,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   function start(): void {
     phase = "playing";
     lastTime = null;
+    sound.resume();
     emit();
   }
 
@@ -282,6 +306,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     if (phase !== "playing") return;
     phase = "paused";
     releaseInput();
+    sound.suspend();
     emit();
   }
 
@@ -289,6 +314,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     if (phase !== "paused") return;
     phase = "playing";
     lastTime = null;
+    sound.resume();
     emit();
   }
 
@@ -319,6 +345,12 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     if (event.code === "KeyP" || event.code === "Escape") {
       if (phase === "playing") pause();
       else resume();
+      return;
+    }
+    if (event.code === "KeyM") {
+      sound.toggleMuted();
+      // En pausa no se dibuja: se pide una imagen con el cambio.
+      needsRedraw = true;
       return;
     }
     if (phase === "ready") {
@@ -419,6 +451,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   function detach(): void {
     if (!canvas) return;
     pause();
+    sound.close();
 
     if (rafId !== null) cancelAnimationFrame(rafId);
     rafId = null;

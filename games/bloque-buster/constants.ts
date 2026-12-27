@@ -7,7 +7,9 @@ export const FIELD_W = 480;
 export const FIELD_RIGHT = FIELD_X + FIELD_W;
 export const BORDER = 2;
 
-/** Los textos del lateral derecho empiezan aquí. */
+// Los textos se alinean hacia el campo: los del lateral izquierdo terminan en
+// LEFT_X y los del derecho empiezan en RIGHT_X.
+export const LEFT_X = 144;
 export const RIGHT_X = 656;
 
 // ── Bloques ─────────────────────────────────────────────────────────────────
