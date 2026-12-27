@@ -33,7 +33,8 @@ El motor sigue el contrato de SPEC 05 y el ranking reutiliza el de SPEC 06. Las 
 **Fuera de alcance (para specs futuros):**
 
 - <Extras del original que no entran.>
-- Controles táctiles y sonido.
+- Controles táctiles.
+- <Sonido, si el juego no lo lleva.>
 - Cambios en `GameEngine`, en `components/game-player.tsx` o en las tablas de Supabase.
 
 ## Reglas del juego

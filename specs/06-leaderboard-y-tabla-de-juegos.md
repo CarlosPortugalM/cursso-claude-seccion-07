@@ -1,6 +1,6 @@
 # SPEC 06 — Leaderboard real y tabla de juegos
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 05
 > **Fecha:** 2026-12-21
 > **Objetivo:** Guardar en Supabase el catálogo de juegos y las puntuaciones de los juegos con motor, y mostrar rankings reales en el Salón, el detalle, la biblioteca y la landing.
