@@ -1,5 +1,6 @@
 import {
   COLS,
+  FRUIT_COUNT,
   FRUITS_PER_LEVEL,
   INTERVAL_STEP,
   MAX_QUEUED_TURNS,
@@ -113,6 +114,15 @@ export function randomFreeCell(occupied: readonly Cell[]): Cell | null {
   if (free.length === 0) return null;
   const index = free[Math.floor(Math.random() * free.length)];
   return { col: index % COLS, row: Math.floor(index / COLS) };
+}
+
+// ── Frutas ──────────────────────────────────────────────────────────────────
+
+/** Dibujo al azar, distinto de `previous`. */
+export function randomSprite(previous: number | null): number {
+  if (previous === null) return Math.floor(Math.random() * FRUIT_COUNT);
+  const offset = 1 + Math.floor(Math.random() * (FRUIT_COUNT - 1));
+  return (previous + offset) % FRUIT_COUNT;
 }
 
 // ── Nivel y velocidad ───────────────────────────────────────────────────────

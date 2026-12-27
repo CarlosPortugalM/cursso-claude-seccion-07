@@ -1,3 +1,4 @@
+import { MAX_SCORE } from "@/lib/scores";
 import type { CreateEngine, EnginePhase, EngineState } from "../types";
 import {
   BODY_ALPHA,
@@ -6,8 +7,11 @@ import {
   EYE_FORWARD,
   EYE_SIDE,
   EYE_SIZE,
+  FALLBACK_RADIUS,
+  FRUIT_POINTS,
   GLOW,
   H,
+  MAX_LENGTH,
   PALETTE,
   ROWS,
   SEGMENT_SIZE,
@@ -17,12 +21,16 @@ import {
   bitesItself,
   createSnake,
   intervalFor,
+  levelFor,
   moveSnake,
   nextCell,
   queueTurn,
+  randomFreeCell,
+  randomSprite,
+  sameCell,
   STEPS,
 } from "./entities";
-import type { Cell, Direction } from "./entities";
+import type { Cell, Direction, Fruit } from "./entities";
 
 // SERPENTINA no tiene vidas: siempre se emite 0.
 const INITIAL_STATE: EngineState = {
@@ -73,6 +81,12 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   let elapsed = 0;
   /** Si la partida terminó con una mordida: la serpiente se ve magenta. */
   let bitten = false;
+  /** Frutas normales comidas. Deciden el nivel. */
+  let fruitsEaten = 0;
+  /** Dibujo de la última fruta que apareció, para no repetirlo. */
+  let lastSprite: number | null = null;
+  /** Solo es `null` con el tablero lleno. */
+  let fruit: Fruit | null = createFruit(snake);
   let lastEmitted = INITIAL_STATE;
 
   // Canvas
@@ -91,6 +105,8 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     turns = [];
     elapsed = 0;
     bitten = false;
+    fruitsEaten = 0;
+    fruit = createFruit(snake);
   }
 
   function emit(): void {
@@ -108,6 +124,26 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
 
   // ── Reglas ────────────────────────────────────────────────────────────────
 
+  /** Fruta en una celda libre al azar, o `null` si no queda ninguna. */
+  function createFruit(occupied: readonly Cell[]): Fruit | null {
+    const cell = randomFreeCell(occupied);
+    if (!cell) return null;
+    lastSprite = randomSprite(lastSprite);
+    return { ...cell, sprite: lastSprite };
+  }
+
+  function addScore(points: number): void {
+    score = Math.min(MAX_SCORE, score + points);
+  }
+
+  /** Suma los puntos con el nivel anterior al bocado y coloca otra fruta. */
+  function eatFruit(): void {
+    addScore(FRUIT_POINTS * level);
+    fruitsEaten++;
+    level = levelFor(fruitsEaten);
+    fruit = createFruit(snake);
+  }
+
   /** Avanza una celda y gasta un giro de la cola, si lo hay. */
   function step(): void {
     direction = turns[0] ?? direction;
@@ -119,7 +155,11 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
       end();
       return;
     }
-    snake = moveSnake(snake, target, false);
+    const eatsFruit = fruit !== null && sameCell(fruit, target);
+    snake = moveSnake(snake, target, eatsFruit);
+    if (eatsFruit) eatFruit();
+    if (snake.length >= MAX_LENGTH) end();
+    else emit();
   }
 
   function update(dt: number): void {
@@ -139,6 +179,19 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     ctx.fillStyle = PALETTE.grid;
     for (let col = 1; col < COLS; col++) ctx.fillRect(col * CELL, 0, 1, H);
     for (let row = 1; row < ROWS; row++) ctx.fillRect(0, row * CELL, W, 1);
+  }
+
+  function drawFruit(ctx: CanvasRenderingContext2D, { col, row }: Fruit): void {
+    ctx.fillStyle = PALETTE.fruit;
+    ctx.beginPath();
+    ctx.arc(
+      (col + 0.5) * CELL,
+      (row + 0.5) * CELL,
+      FALLBACK_RADIUS,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
   }
 
   function drawSegment(ctx: CanvasRenderingContext2D, cell: Cell): void {
@@ -186,6 +239,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     ctx.fillStyle = PALETTE.background;
     ctx.fillRect(0, 0, W, H);
     drawGrid(ctx);
+    if (fruit) drawFruit(ctx, fruit);
     drawSnake(ctx);
   }
 
