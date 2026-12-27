@@ -2,6 +2,11 @@ import { MAX_SCORE } from "@/lib/scores";
 import type { CreateEngine, EnginePhase, EngineState } from "../types";
 import {
   BODY_ALPHA,
+  BONUS_BLINK_STEP,
+  BONUS_BLINK_TIME,
+  BONUS_FRAME,
+  BONUS_POINTS,
+  BONUS_TIME,
   CELL,
   COLS,
   EYE_FORWARD,
@@ -9,6 +14,7 @@ import {
   EYE_SIZE,
   FALLBACK_RADIUS,
   FRUIT_POINTS,
+  FRUITS_PER_BONUS,
   GLOW,
   H,
   MAX_LENGTH,
@@ -30,7 +36,7 @@ import {
   sameCell,
   STEPS,
 } from "./entities";
-import type { Cell, Direction, Fruit } from "./entities";
+import type { BonusFruit, Cell, Direction, Fruit } from "./entities";
 
 // SERPENTINA no tiene vidas: siempre se emite 0.
 const INITIAL_STATE: EngineState = {
@@ -87,6 +93,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   let lastSprite: number | null = null;
   /** Solo es `null` con el tablero lleno. */
   let fruit: Fruit | null = createFruit(snake);
+  let bonus: BonusFruit | null = null;
   let lastEmitted = INITIAL_STATE;
 
   // Canvas
@@ -107,6 +114,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     bitten = false;
     fruitsEaten = 0;
     fruit = createFruit(snake);
+    bonus = null;
   }
 
   function emit(): void {
@@ -141,7 +149,28 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     addScore(FRUIT_POINTS * level);
     fruitsEaten++;
     level = levelFor(fruitsEaten);
+    placeFruit();
+    if (fruitsEaten % FRUITS_PER_BONUS === 0) placeBonus();
+  }
+
+  /** Si solo queda libre la celda de la extra, la normal ocupa su lugar. */
+  function placeFruit(): void {
+    fruit = createFruit(bonus ? [...snake, bonus] : snake);
+    if (fruit || !bonus) return;
+    bonus = null;
     fruit = createFruit(snake);
+  }
+
+  /** Coloca la fruta extra. Si queda la anterior, solo renueva su tiempo. */
+  function placeBonus(): void {
+    const next = bonus ?? createFruit(fruit ? [...snake, fruit] : snake);
+    bonus = next && { ...next, timeLeft: BONUS_TIME };
+  }
+
+  function updateBonus(dt: number): void {
+    if (!bonus) return;
+    const timeLeft = bonus.timeLeft - dt;
+    bonus = timeLeft > 0 ? { ...bonus, timeLeft } : null;
   }
 
   /** Avanza una celda y gasta un giro de la cola, si lo hay. */
@@ -156,14 +185,20 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
       return;
     }
     const eatsFruit = fruit !== null && sameCell(fruit, target);
-    snake = moveSnake(snake, target, eatsFruit);
+    const eatsBonus = bonus !== null && sameCell(bonus, target);
+    snake = moveSnake(snake, target, eatsFruit || eatsBonus);
     if (eatsFruit) eatFruit();
+    if (eatsBonus) {
+      addScore(BONUS_POINTS * level);
+      bonus = null;
+    }
     if (snake.length >= MAX_LENGTH) end();
     else emit();
   }
 
   function update(dt: number): void {
     if (phase !== "playing") return;
+    updateBonus(dt);
     elapsed += dt;
     // `dt` es menor que el intervalo mínimo: basta un avance por frame.
     const interval = intervalFor(level);
@@ -181,8 +216,12 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     for (let row = 1; row < ROWS; row++) ctx.fillRect(0, row * CELL, W, 1);
   }
 
-  function drawFruit(ctx: CanvasRenderingContext2D, { col, row }: Fruit): void {
-    ctx.fillStyle = PALETTE.fruit;
+  function drawFruit(
+    ctx: CanvasRenderingContext2D,
+    { col, row }: Fruit,
+    color: string,
+  ): void {
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(
       (col + 0.5) * CELL,
@@ -192,6 +231,26 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
       Math.PI * 2,
     );
     ctx.fill();
+  }
+
+  /** Fruta extra con su marco. En los últimos segundos parpadea. */
+  function drawBonus(ctx: CanvasRenderingContext2D, bonus: BonusFruit): void {
+    const blinking = BONUS_BLINK_TIME - bonus.timeLeft;
+    if (blinking > 0 && Math.floor(blinking / BONUS_BLINK_STEP) % 2 === 1) {
+      return;
+    }
+    drawFruit(ctx, bonus, PALETTE.bonusFruit);
+    ctx.strokeStyle = PALETTE.bonusFrame;
+    ctx.lineWidth = BONUS_FRAME;
+    ctx.shadowColor = PALETTE.bonusFrame;
+    ctx.shadowBlur = GLOW;
+    ctx.strokeRect(
+      bonus.col * CELL + BONUS_FRAME / 2,
+      bonus.row * CELL + BONUS_FRAME / 2,
+      CELL - BONUS_FRAME,
+      CELL - BONUS_FRAME,
+    );
+    ctx.shadowBlur = 0;
   }
 
   function drawSegment(ctx: CanvasRenderingContext2D, cell: Cell): void {
@@ -239,7 +298,8 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     ctx.fillStyle = PALETTE.background;
     ctx.fillRect(0, 0, W, H);
     drawGrid(ctx);
-    if (fruit) drawFruit(ctx, fruit);
+    if (fruit) drawFruit(ctx, fruit, PALETTE.fruit);
+    if (bonus) drawBonus(ctx, bonus);
     drawSnake(ctx);
   }
 
