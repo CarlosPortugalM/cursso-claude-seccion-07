@@ -77,6 +77,8 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
 
   // Entrada
   const heldKeys = new Set<string>();
+  /** Último movimiento del ratón sin aplicar, en coordenadas del mundo. */
+  let pointerX: number | null = null;
 
   // Canvas
   let canvas: HTMLCanvasElement | null = null;
@@ -117,6 +119,9 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   }
 
   function updatePaddle(dt: number): void {
+    // Se aplica una sola vez: con el ratón quieto mandan las teclas.
+    if (pointerX !== null) movePaddleTo(pointerX - PADDLE_W / 2);
+    pointerX = null;
     const left = LEFT_KEYS.some((code) => heldKeys.has(code));
     const right = RIGHT_KEYS.some((code) => heldKeys.has(code));
     movePaddleTo(paddleX + (Number(right) - Number(left)) * PADDLE_SPEED * dt);
@@ -128,7 +133,10 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ball = ballOnPaddle(paddleX);
   }
 
-  /** Saca la pelota o pasa de nivel. Con la pelota en juego no hace nada. */
+  /**
+   * `Espacio` o clic: saca la pelota o pasa de nivel. Con la pelota en juego no
+   * hace nada.
+   */
   function act(): void {
     if (stage === "serve") {
       ball = { ...ball, vx: 0, vy: -ballSpeed(level) };
@@ -274,7 +282,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   function pause(): void {
     if (phase !== "playing") return;
     phase = "paused";
-    releaseKeys();
+    releaseInput();
     emit();
   }
 
@@ -288,14 +296,14 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   function end(): void {
     if (phase === "over") return;
     phase = "over";
-    releaseKeys();
+    releaseInput();
     emit();
     callbacks.onGameOver(score);
   }
 
   function restart(): void {
     resetGame();
-    releaseKeys();
+    releaseInput();
     phase = "ready";
     lastTime = null;
     emit();
@@ -329,8 +337,27 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     heldKeys.delete(event.code);
   }
 
-  function releaseKeys(): void {
+  function releaseInput(): void {
     heldKeys.clear();
+    pointerX = null;
+  }
+
+  // ── Ratón ─────────────────────────────────────────────────────────────────
+
+  function onMouseMove(event: MouseEvent): void {
+    if (!canvas || phase !== "playing") return;
+    if (stage === "clearing" || stage === "cleared") return;
+    const rect = canvas.getBoundingClientRect();
+    pointerX = ((event.clientX - rect.left) * W) / rect.width;
+  }
+
+  function onMouseDown(event: MouseEvent): void {
+    if (event.button !== 0) return;
+    // Un doble clic seleccionaría texto de la página.
+    event.preventDefault();
+    if (phase !== "playing") return;
+    act();
+    emit();
   }
 
   function onVisibilityChange(): void {
@@ -379,7 +406,9 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     window.addEventListener("keydown", onKeydown);
     window.addEventListener("keyup", onKeyup);
     // Sin foco no llega el keyup, y la tecla se quedaría pulsada.
-    window.addEventListener("blur", releaseKeys);
+    window.addEventListener("blur", releaseInput);
+    canvas.addEventListener("mousemove", onMouseMove);
+    canvas.addEventListener("mousedown", onMouseDown);
     document.addEventListener("visibilitychange", onVisibilityChange);
     watchDpr();
 
@@ -396,7 +425,9 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
 
     window.removeEventListener("keydown", onKeydown);
     window.removeEventListener("keyup", onKeyup);
-    window.removeEventListener("blur", releaseKeys);
+    window.removeEventListener("blur", releaseInput);
+    canvas.removeEventListener("mousemove", onMouseMove);
+    canvas.removeEventListener("mousedown", onMouseDown);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     unwatchDpr();
 
