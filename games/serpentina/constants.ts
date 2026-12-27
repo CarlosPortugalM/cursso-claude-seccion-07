@@ -52,6 +52,23 @@ export const BONUS_FRAME = 2;
 
 export const GLOW = 8;
 
+// ── Selector de estilo ──────────────────────────────────────────────────────
+/** Franja que se dibuja sobre el tablero antes de empezar. */
+export const SELECTOR = {
+  x: 160,
+  y: 440,
+  w: 480,
+  h: 140,
+  textY: 470,
+  /** Centro de la primera fruta y separación entre centros. */
+  fruitX: 204,
+  fruitY: 530,
+  fruitGap: 56,
+  fruitCount: 8,
+  /** Tamaño de las frutas respecto al del tablero. */
+  fruitScale: 1.5,
+} as const;
+
 // ── Paleta de colores ───────────────────────────────────────────────────────
 /**
  * Repite los hex de los tokens de `app/globals.css`, porque el canvas no lee

@@ -20,6 +20,7 @@ import {
   PALETTE,
   ROWS,
   SEGMENT_SIZE,
+  SELECTOR,
   W,
 } from "./constants";
 import {
@@ -36,7 +37,7 @@ import {
   STEPS,
 } from "./entities";
 import type { BonusFruit, Cell, Direction, Fruit } from "./entities";
-import { createSprites } from "./sprites";
+import { createSprites, FRUIT_STYLES } from "./sprites";
 
 // SERPENTINA no tiene vidas: siempre se emite 0.
 const INITIAL_STATE: EngineState = {
@@ -95,6 +96,8 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   let fruit: Fruit | null = createFruit(snake);
   let bonus: BonusFruit | null = null;
   let lastEmitted = INITIAL_STATE;
+  /** Índice en `FRUIT_STYLES`. Se conserva al reiniciar la partida. */
+  let styleIndex = 0;
 
   // Canvas
   let canvas: HTMLCanvasElement | null = null;
@@ -221,13 +224,24 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     for (let row = 1; row < ROWS; row++) ctx.fillRect(0, row * CELL, W, 1);
   }
 
+  function drawFruit(
+    ctx: CanvasRenderingContext2D,
+    { col, row, sprite }: Fruit,
+    fallback: string,
+  ): void {
+    const x = (col + 0.5) * CELL;
+    const y = (row + 0.5) * CELL;
+    const { id } = FRUIT_STYLES[styleIndex];
+    sprites.drawFruit(ctx, id, sprite, x, y, fallback);
+  }
+
   /** Fruta extra con su marco. En los últimos segundos parpadea. */
   function drawBonus(ctx: CanvasRenderingContext2D, bonus: BonusFruit): void {
     const blinking = BONUS_BLINK_TIME - bonus.timeLeft;
     if (blinking > 0 && Math.floor(blinking / BONUS_BLINK_STEP) % 2 === 1) {
       return;
     }
-    sprites.drawFruit(ctx, "pixel", bonus, PALETTE.bonusFruit);
+    drawFruit(ctx, bonus, PALETTE.bonusFruit);
     ctx.strokeStyle = PALETTE.bonusFrame;
     ctx.lineWidth = BONUS_FRAME;
     ctx.shadowColor = PALETTE.bonusFrame;
@@ -282,13 +296,40 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     drawEyes(ctx, head);
   }
 
+  /** Estilo activo y una muestra de sus frutas. */
+  function drawSelector(ctx: CanvasRenderingContext2D): void {
+    const { x, y, w, h, textY, fruitX, fruitY, fruitGap } = SELECTOR;
+    const { id, label } = FRUIT_STYLES[styleIndex];
+    ctx.fillStyle = PALETTE.background;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.fillStyle = PALETTE.text;
+    ctx.font = "bold 24px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`◀ ${label} ▶`, W / 2, textY);
+
+    for (let i = 0; i < SELECTOR.fruitCount; i++) {
+      sprites.drawFruit(
+        ctx,
+        id,
+        i,
+        fruitX + i * fruitGap,
+        fruitY,
+        PALETTE.fruit,
+        SELECTOR.fruitScale,
+      );
+    }
+  }
+
   function draw(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = PALETTE.background;
     ctx.fillRect(0, 0, W, H);
     drawGrid(ctx);
-    if (fruit) sprites.drawFruit(ctx, "pixel", fruit, PALETTE.fruit);
+    if (fruit) drawFruit(ctx, fruit, PALETTE.fruit);
     if (bonus) drawBonus(ctx, bonus);
     drawSnake(ctx);
+    if (phase === "ready") drawSelector(ctx);
   }
 
   // ── Fases ─────────────────────────────────────────────────────────────────
@@ -328,6 +369,11 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
 
   // ── Teclado ───────────────────────────────────────────────────────────────
 
+  function changeStyle(offset: -1 | 1): void {
+    const { length } = FRUIT_STYLES;
+    styleIndex = (styleIndex + offset + length) % length;
+  }
+
   function onKeydown(event: KeyboardEvent): void {
     if (phase === "over" || isTyping(event.target)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -341,6 +387,8 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     }
     if (phase === "ready") {
       if (event.code === "Space") start();
+      else if (event.code === "ArrowLeft") changeStyle(-1);
+      else if (event.code === "ArrowRight") changeStyle(1);
       return;
     }
     const turn = TURN_KEYS[event.code];

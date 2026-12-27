@@ -1,5 +1,5 @@
-import { CELL, FALLBACK_RADIUS } from "./constants";
-import type { Fruit, FruitStyle } from "./entities";
+import { FALLBACK_RADIUS } from "./constants";
+import type { FruitStyle } from "./entities";
 
 // Copia de `references/snake-assets/fruits.png`. Según el `sprites.js` de esa
 // carpeta, la hoja viene de un juego de Google y se obtuvo en
@@ -87,6 +87,13 @@ const CLIPS: Readonly<Record<FruitStyle, readonly Clip[]>> = {
   ],
 };
 
+/** Estilos en el orden del selector. El primero es el inicial. */
+export const FRUIT_STYLES: readonly { id: FruitStyle; label: string }[] = [
+  { id: "pixel", label: "PÍXEL" },
+  { id: "flat", label: "PLANO" },
+  { id: "real", label: "REALISTA" },
+];
+
 /** Cada píxel del dibujo mide 10 px en la hoja y ocupa 2 px en el tablero. */
 const PIXEL_SCALE = 0.2;
 /** Lado mayor de las frutas de los otros dos estilos. */
@@ -111,26 +118,27 @@ export function createSprites(onReady: () => void) {
     sheet.src = SHEET_URL;
   }
 
-  /** Dibuja la fruta centrada en su celda. */
+  /** Dibuja la fruta con el centro en `x`, `y`. `zoom` es 1 en el tablero. */
   function drawFruit(
     ctx: CanvasRenderingContext2D,
     style: FruitStyle,
-    { col, row, sprite }: Fruit,
+    sprite: number,
+    x: number,
+    y: number,
     fallback: string,
+    zoom = 1,
   ): void {
-    const x = (col + 0.5) * CELL;
-    const y = (row + 0.5) * CELL;
     if (!sheet || !ready) {
       ctx.fillStyle = fallback;
       ctx.beginPath();
-      ctx.arc(x, y, FALLBACK_RADIUS, 0, Math.PI * 2);
+      ctx.arc(x, y, FALLBACK_RADIUS * zoom, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
     const [sx, sy, sw, sh] = CLIPS[style][sprite];
     const pixel = style === "pixel";
-    const scale = pixel ? PIXEL_SCALE : FRUIT_SIZE / Math.max(sw, sh);
+    const scale = zoom * (pixel ? PIXEL_SCALE : FRUIT_SIZE / Math.max(sw, sh));
     const w = sw * scale;
     const h = sh * scale;
     const left = x - w / 2;
