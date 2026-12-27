@@ -12,7 +12,6 @@ import {
   EYE_FORWARD,
   EYE_SIDE,
   EYE_SIZE,
-  FALLBACK_RADIUS,
   FRUIT_POINTS,
   FRUITS_PER_BONUS,
   GLOW,
@@ -37,6 +36,7 @@ import {
   STEPS,
 } from "./entities";
 import type { BonusFruit, Cell, Direction, Fruit } from "./entities";
+import { createSprites } from "./sprites";
 
 // SERPENTINA no tiene vidas: siempre se emite 0.
 const INITIAL_STATE: EngineState = {
@@ -103,6 +103,11 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let needsRedraw = false;
+
+  // Si la imagen llega en pausa, se pide un dibujo con ella.
+  const sprites = createSprites(() => {
+    needsRedraw = true;
+  });
 
   function resetGame(): void {
     score = 0;
@@ -216,30 +221,13 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     for (let row = 1; row < ROWS; row++) ctx.fillRect(0, row * CELL, W, 1);
   }
 
-  function drawFruit(
-    ctx: CanvasRenderingContext2D,
-    { col, row }: Fruit,
-    color: string,
-  ): void {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(
-      (col + 0.5) * CELL,
-      (row + 0.5) * CELL,
-      FALLBACK_RADIUS,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
-  }
-
   /** Fruta extra con su marco. En los últimos segundos parpadea. */
   function drawBonus(ctx: CanvasRenderingContext2D, bonus: BonusFruit): void {
     const blinking = BONUS_BLINK_TIME - bonus.timeLeft;
     if (blinking > 0 && Math.floor(blinking / BONUS_BLINK_STEP) % 2 === 1) {
       return;
     }
-    drawFruit(ctx, bonus, PALETTE.bonusFruit);
+    sprites.drawFruit(ctx, "pixel", bonus, PALETTE.bonusFruit);
     ctx.strokeStyle = PALETTE.bonusFrame;
     ctx.lineWidth = BONUS_FRAME;
     ctx.shadowColor = PALETTE.bonusFrame;
@@ -298,7 +286,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     ctx.fillStyle = PALETTE.background;
     ctx.fillRect(0, 0, W, H);
     drawGrid(ctx);
-    if (fruit) drawFruit(ctx, fruit, PALETTE.fruit);
+    if (fruit) sprites.drawFruit(ctx, "pixel", fruit, PALETTE.fruit);
     if (bonus) drawBonus(ctx, bonus);
     drawSnake(ctx);
   }
@@ -401,6 +389,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     if (!ctx) return;
     canvas = target;
     resizeCanvas();
+    sprites.load();
 
     window.addEventListener("keydown", onKeydown);
     document.addEventListener("visibilitychange", onVisibilityChange);
