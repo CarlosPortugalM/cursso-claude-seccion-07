@@ -1,6 +1,6 @@
 # SPEC 08 — BLOQUE BUSTER: rompebloques real con leaderboard
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-27
 > **Objetivo:** Portar a TypeScript el juego de `references/started-games/04-arkanoid/` como motor de BLOQUE BUSTER, para jugarlo en `/games/bloque-buster/play` y competir en su ranking real.

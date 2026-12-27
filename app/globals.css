@@ -623,12 +623,12 @@
 /* ===== player ===== */
 .av-player {
   max-width: 1100px;
-  margin: 32px auto;
-  padding: 0 24px 64px;
+  margin: 16px auto 0;
+  padding: 0 24px 24px;
 }
 .player-hud {
   display: flex; gap: 16px; align-items: center; justify-content: space-between;
-  padding: 14px 18px;
+  padding: 10px 18px;
   border: 1px solid var(--line);
   background: var(--bg-2);
   margin-bottom: 18px;
@@ -641,11 +641,19 @@
 .hud-stat.level .v { color: var(--yellow); text-shadow: 0 0 6px rgba(245,255,0,0.5); }
 .hud-actions { display: flex; gap: 10px; }
 
+/* La CRT cabe entera en la ventana: el alto libre limita su ancho, en 4:3.
+   --crt-chrome es el alto de todo lo que no es pantalla: Nav, HUD, márgenes,
+   marco y pie. Si cambia alguno, hay que ajustarlo. */
 .crt {
+  --crt-pad: 16px;
+  --crt-chrome: 312px;
   position: relative;
+  container-type: inline-size;
+  max-width: max(320px, calc((100dvh - var(--crt-chrome)) * 4 / 3 + 2 * var(--crt-pad)));
+  margin-inline: auto;
   border-radius: 28px;
   background: #050507;
-  padding: 24px;
+  padding: var(--crt-pad);
   box-shadow:
     0 0 0 6px #1b1b22,
     0 0 0 7px #2a2a35,
@@ -696,6 +704,8 @@
   color: var(--ink-faint);
   letter-spacing: 0.16em;
 }
+/* En una CRT estrecha, el rótulo debe seguir en una línea. */
+@container (max-width: 500px) { .crt-bottom span:last-child { display: none; } }
 .crt-bottom .led {
   display: inline-flex; align-items: center; gap: 6px;
 }
