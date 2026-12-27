@@ -2,25 +2,20 @@ import { MAX_SCORE } from "@/lib/scores";
 import type { CreateEngine, EnginePhase, EngineState } from "../types";
 import {
   BALL_SIZE,
-  BLOCK_H,
   BLOCK_POINTS,
-  BLOCK_W,
   BORDER,
-  DAMAGED_ALPHA,
   EXPLOSION_TIME,
   FIELD_RIGHT,
   FIELD_W,
   FIELD_X,
-  GRAY_HITS,
   GRAY_POINTS,
   H,
   MAX_STEP,
-  PADDLE_H,
   PADDLE_SPEED,
   PADDLE_START_X,
   PADDLE_W,
-  PADDLE_Y,
   PALETTE,
+  RIGHT_X,
   START_LIVES,
   W,
 } from "./constants";
@@ -33,6 +28,7 @@ import {
   touchesPaddle,
 } from "./entities";
 import type { Ball, Block, Explosion, Stage } from "./entities";
+import { createSprites } from "./sprites";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -87,6 +83,11 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let needsRedraw = false;
+
+  // Si la imagen llega en pausa, se pide un dibujo con ella.
+  const sprites = createSprites(() => {
+    needsRedraw = true;
+  });
 
   function resetGame(): void {
     score = 0;
@@ -227,20 +228,19 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
 
   // ── Dibujo ────────────────────────────────────────────────────────────────
 
-  function drawBlock(ctx: CanvasRenderingContext2D, block: Block): void {
-    const damaged = block.color === "gray" && block.hits < GRAY_HITS;
-    ctx.globalAlpha = damaged ? DAMAGED_ALPHA : 1;
-    ctx.fillStyle = PALETTE.blocks[block.color];
-    ctx.fillRect(block.x, block.y, BLOCK_W, BLOCK_H);
-    ctx.globalAlpha = 1;
-  }
-
   /** Sin línea abajo: por ahí cae la pelota. */
   function drawBorder(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = PALETTE.border;
     ctx.fillRect(FIELD_X, 0, BORDER, H);
     ctx.fillRect(FIELD_RIGHT - BORDER, 0, BORDER, H);
     ctx.fillRect(FIELD_X, 0, FIELD_W, BORDER);
+  }
+
+  function drawRightPanel(ctx: CanvasRenderingContext2D): void {
+    ctx.textAlign = "left";
+    ctx.font = "12px monospace";
+    ctx.fillStyle = PALETTE.label;
+    ctx.fillText("SPRITES: PETRAHEIM", RIGHT_X, 572);
   }
 
   /** Aviso de nivel completado. El velo cubre solo el campo. */
@@ -261,12 +261,11 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ctx.fillRect(0, 0, W, H);
 
     drawBorder(ctx);
-    for (const block of blocks) drawBlock(ctx, block);
-
-    ctx.fillStyle = PALETTE.paddle;
-    ctx.fillRect(paddleX, PADDLE_Y, PADDLE_W, PADDLE_H);
-    ctx.fillStyle = PALETTE.ball;
-    ctx.fillRect(ball.x, ball.y, BALL_SIZE, BALL_SIZE);
+    for (const block of blocks) sprites.drawBlock(ctx, block);
+    for (const explosion of explosions) sprites.drawExplosion(ctx, explosion);
+    sprites.drawPaddle(ctx, paddleX);
+    sprites.drawBall(ctx, ball);
+    drawRightPanel(ctx);
 
     if (stage === "cleared") drawNotice(ctx);
   }
@@ -402,6 +401,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     if (!ctx) return;
     canvas = target;
     resizeCanvas();
+    sprites.load();
 
     window.addEventListener("keydown", onKeydown);
     window.addEventListener("keyup", onKeyup);
