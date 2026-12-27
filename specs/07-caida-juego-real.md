@@ -1,6 +1,6 @@
 # SPEC 07 — CAÍDA: puzle de piezas real con leaderboard
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-26
 > **Objetivo:** Portar a TypeScript el juego de `references/started-games/03-tetris/` como motor de CAÍDA, para jugarlo en `/games/caida/play` y competir en su ranking real.

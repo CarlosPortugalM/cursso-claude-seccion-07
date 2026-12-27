@@ -81,7 +81,7 @@ Repasa siempre estas categorías:
 - **Puntuación:** cuánto vale cada acción. Debe premiar la habilidad, porque alimenta el ranking.
 - **Final:** qué termina la partida. Si el original se puede ganar, qué pasa después del último nivel.
 - **Aspecto:** dibujo vectorial neón o sprites del original.
-- **Sonido:** ningún juego de la plataforma lo tiene; recomienda dejarlo fuera.
+- **Sonido:** es opcional. CAÍDA lo sintetiza con Web Audio y BLOQUE BUSTER usa archivos MP3; ROCAS y SERPENTINA no tienen. Si entra, pregunta qué acciones suenan y toma como modelo `games/caida/sound.ts` o `games/bloque-buster/sound.ts`, con `M` para silenciar. Si no, va en "Fuera de alcance".
 - **Catálogo, si la entrada es nueva:** id, título, textos, categoría, color y portada.
 - **Riesgos:** qué puede romper este juego en concreto, como objetos muy rápidos o puntuaciones enormes.
 - **Decisiones cerradas:** si hay algo que el usuario ya ha decidido y no quiere reabrir.

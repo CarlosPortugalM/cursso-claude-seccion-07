@@ -1,6 +1,6 @@
 # SPEC 09 — SERPENTINA: serpiente real con leaderboard
 
-> **Estado:** Aprobado.
+> **Estado:** Implementado.
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-27
 > **Objetivo:** Crear el motor de SERPENTINA con las frutas de `references/snake-assets/`, para jugarlo en `/games/serpentina/play` y competir en su ranking real.
@@ -27,12 +27,14 @@ El motor sigue el contrato de SPEC 05 y el ranking reutiliza el de SPEC 06. Las 
 - Bordes que se atraviesan: la serpiente aparece por el lado opuesto.
 - Fruta normal: 10 × nivel puntos y 1 segmento más.
 - Fruta extra cada 5 frutas normales: dura 6 s y vale 50 × nivel puntos.
-- Nivel nuevo cada 5 frutas normales, de 160 ms a 60 ms por celda.
-- Final al morderse o al llenar el tablero. Sin vidas.
+- Nivel nuevo cada 5 frutas normales, de 220 ms a 60 ms por celda.
+- 3 vidas. Al morderse se pierde una y la serpiente reaparece con la misma longitud.
+- Final al perder la última vida o al llenar el tablero.
 - 3 estilos de fruta, con 22 frutas cada uno: Píxel, Plano y Realista. Se eligen con `←` y `→` en la pantalla de inicio.
 - Serpiente neón verde, dibujada por código.
 - Guardado de puntuaciones y rankings reales, con las piezas de SPEC 06.
 - Corrección del texto largo del catálogo, con su migración.
+- Portada nueva, acorde con el juego.
 
 **Fuera de alcance (para specs futuros):**
 
@@ -42,7 +44,7 @@ El motor sigue el contrato de SPEC 05 y el ranking reutiliza el de SPEC 06. Las 
 - Obstáculos, muros y power-ups.
 - Estilos para la serpiente.
 - Guardar el estilo elegido en el navegador.
-- Cambios en la portada, el título o el texto corto del catálogo.
+- Cambios en el título o el texto corto del catálogo.
 - Cambios en `GameEngine`, en `components/game-player.tsx` o en las tablas de Supabase.
 
 ## Reglas del juego
@@ -69,7 +71,8 @@ Cola de giros:
 - Guarda 2 giros como máximo. Con la cola llena, los nuevos se descartan.
 - Cada giro se compara con el último de la cola, o con la dirección actual si está vacía. Si es la misma dirección o la contraria, se descarta.
 - Cada avance de la serpiente gasta un giro.
-- La cola se vacía al pausar, en `detach` y en `restart()`.
+- La cola se vacía al morderse, al pausar, en `detach` y en `restart()`.
+- Desde la mordida hasta que reaparece, los giros se ignoran. Mientras espera en la salida sí se aceptan.
 
 ### Tablero y movimiento
 
@@ -82,9 +85,19 @@ Cada avance sigue este orden:
 
 1. Se toma el siguiente giro de la cola, si lo hay.
 2. Se calcula la celda nueva de la cabeza, atravesando el borde si hace falta.
-3. Si en esa celda hay un segmento, la serpiente se muerde y termina la partida. La serpiente no avanza. La celda del último segmento no cuenta, porque queda libre en ese mismo avance.
+3. Si en esa celda hay un segmento, la serpiente se muerde, pierde una vida y no avanza. La celda del último segmento solo cuenta si la serpiente crece en ese avance. Si no, queda libre.
 4. La cabeza ocupa la celda nueva.
-5. Si había fruta, se come y el último segmento se conserva. Si no, el último segmento se quita.
+5. Si había fruta, se come y el último segmento se conserva. También se conserva si quedan segmentos por desplegar tras reaparecer. Si no, el último segmento se quita.
+
+Al morderse con vidas restantes:
+
+1. La serpiente se queda quieta y magenta 0,8 s.
+2. Reaparece en la salida, hacia la derecha, con 3 segmentos visibles. Conserva la longitud, los puntos y el nivel.
+3. Espera 1 s en la salida antes de avanzar.
+4. Los segmentos que faltan salen de uno en uno, en cada avance. Si come mientras se despliega, ese segmento también queda pendiente.
+
+- Las frutas que estén en las celdas de salida pasan a otra celda libre.
+- El tiempo de la fruta extra se detiene durante las dos esperas.
 
 ### Frutas
 
@@ -115,10 +128,10 @@ El dibujo de cada fruta se elige al azar entre las 22 del estilo, sin repetir el
 
 - Se usa el nivel anterior al bocado. La quinta fruta normal vale 10 puntos y después sube el nivel.
 - La puntuación se detiene en `MAX_SCORE` (9.999.999).
-- **Vidas:** no hay. El HUD no las muestra.
+- **Vidas:** 3, sin vidas extra. Cada mordida quita una.
 - **Nivel:** `floor(frutas normales / 5) + 1`, sin límite.
-- **Velocidad:** `max(60, 160 - (nivel - 1) × 10)` ms por celda. Nivel 1: 160. Nivel 2: 150. Nivel 6: 110. Desde el nivel 11: 60.
-- **Fin de la partida:** la serpiente se muerde, ocupa las 300 celdas o se pulsa FIN. Los puntos de la última fruta se suman antes de terminar.
+- **Velocidad:** `max(60, 220 - (nivel - 1) × 15)` ms por celda. Nivel 1: 220. Nivel 2: 205. Nivel 6: 145. Desde el nivel 12: 60.
+- **Fin de la partida:** la serpiente se muerde sin más vidas, llega a 300 segmentos (contando los que falten por desplegar) o se pulsa FIN. Los puntos de la última fruta se suman antes de terminar.
 
 ### Constantes
 
@@ -130,8 +143,11 @@ El dibujo de cada fruta se elige al azar entre las 22 del estilo, sin repetir el
 | Longitud inicial     | 3                          |
 | Longitud máxima      | 300                        |
 | Giros en cola        | 2                          |
-| Intervalo inicial    | 160 ms                     |
-| Reducción por nivel  | 10 ms                      |
+| Vidas                | 3                          |
+| Pausa al morderse    | 0,8 s                      |
+| Espera al reaparecer | 1 s                        |
+| Intervalo inicial    | 220 ms                     |
+| Reducción por nivel  | 15 ms                      |
 | Intervalo mínimo     | 60 ms                      |
 | Frutas por nivel     | 5                          |
 | Frutas para la extra | 5                          |
@@ -159,7 +175,7 @@ El dibujo de cada fruta se elige al azar entre las 22 del estilo, sin repetir el
 - **Ojos:** 2 cuadrados de 6×6 px en el lado de la cabeza que mira hacia la dirección actual.
 - **Fruta extra:** un marco de 2 px alrededor de su celda. Parpadea con la fruta.
 - **Glow:** `shadowBlur` de 8 px en la cabeza y en el marco de la fruta extra. El cuerpo y las frutas no llevan.
-- **Al morderse:** la serpiente entera pasa a magenta, visible detrás del modal. Con FIN o con el tablero lleno sigue verde.
+- **Al morderse:** la serpiente entera pasa a magenta hasta que reaparece. En la última vida se queda así, visible detrás del modal. Con FIN o con el tablero lleno sigue verde.
 
 El tablero no tiene laterales ni indicadores propios durante la partida.
 
@@ -227,7 +243,7 @@ serpentina: {
   load: () => import("./serpentina/engine").then((m) => m.createSerpentinaEngine),
   meta: {
     controls: "FLECHAS O WASD GIRAR · ANTES DE EMPEZAR, ← → CAMBIAN LA FRUTA",
-    lives: null,
+    lives: 3,
   },
 },
 ```
@@ -250,13 +266,12 @@ type FruitStyle = "pixel" | "flat" | "real";
 ```
 
 - La serpiente es una lista de `Cell`, con la cabeza en la posición 0.
-- No hay estados internos aparte de las fases de `EnginePhase`.
-- Como `lives` es `null`, el motor emite siempre `lives: 0`.
+- Tres variables internas controlan la reaparición: `bitten` (mordida), `wait` (segundos de espera) y `folded` (segmentos por desplegar). Hacia fuera la fase sigue siendo `playing`.
 
 Tiempo:
 
 - Un contador acumula `dt` y descuenta un intervalo por cada avance. El sobrante se conserva.
-- Empieza en 0, así que el primer avance llega 160 ms después de pulsar `Espacio`.
+- Empieza en 0, así que el primer avance llega 220 ms después de pulsar `Espacio`.
 - El contador de avance y el de la fruta extra solo corren en `playing`. En pausa conservan su valor.
 - En cada frame se descuenta primero el tiempo de la fruta extra y después se avanza la serpiente.
 
@@ -282,6 +297,7 @@ Modificados:
 
 - `games/registry.ts`: entrada `serpentina`.
 - `lib/games.ts`: campo `long` de `serpentina`.
+- `app/globals.css`: portada `.cover-snake`.
 
 ## Plan de implementación
 
@@ -296,6 +312,8 @@ Las pruebas se hacen con las variables públicas de Supabase vacías, como expli
 7. Copiar la imagen a `public/games/serpentina/` y crear `sprites.ts` con los recortes de los 3 estilos. Citar el origen de la hoja en un comentario. Dibujar las frutas en Píxel. Verificación: se ven los sprites, y bloquear la imagen en las herramientas del navegador deja el juego jugable con círculos.
 8. Añadir el cambio de estilo con `←` y `→` en `ready` y la franja del selector. Verificación: los 3 estilos se recorren en bucle, y durante la partida las flechas solo giran.
 9. Cambiar `long` en `lib/games.ts` y preparar la migración `update_serpentina_texts` con `update public.games set long = '…' where id = 'serpentina';`. Enseñar el SQL al usuario y esperar su confirmación antes de aplicarla. Guardar el archivo con la versión que asigne Supabase. Verificación: la fila coincide con `GAMES`.
+10. Añadir las 3 vidas y la reaparición, y ajustar la velocidad a 220 ms iniciales y 15 ms menos por nivel. Verificación: tras la primera mordida el HUD muestra 2 vidas y la serpiente recupera su longitud, y la tercera abre el modal.
+11. Redibujar `.cover-snake` solo con CSS: serpiente por celdas, que cruza el borde, y una fruta. Sus medidas escalan con el ancho de la portada. Verificación: se ve bien en la tarjeta, el detalle y la landing.
 
 ## Criterios de aceptación
 
@@ -306,8 +324,10 @@ Movimiento:
 - [ ] Pulsar la dirección contraria a la actual no hace nada.
 - [ ] Pulsar `↑` y `←` muy seguidas, yendo hacia la derecha, hace un giro en U de dos avances sin que la serpiente se muerda.
 - [ ] Al salir por cada uno de los 4 bordes, entra por el opuesto en la misma fila o columna.
-- [ ] La cabeza puede entrar en la celda que deja libre el último segmento.
-- [ ] Al chocar con su cuerpo, la serpiente se vuelve magenta y se abre el modal con la misma puntuación que el HUD.
+- [ ] La cabeza puede entrar en la celda que deja libre el último segmento, si la serpiente no crece en ese avance.
+- [ ] Al chocar con su cuerpo con vidas restantes, la serpiente se vuelve magenta, el HUD resta una vida y reaparece en la salida con los mismos puntos y nivel.
+- [ ] Tras reaparecer, espera 1 s y recupera su longitud, un segmento por avance.
+- [ ] Al perder la última vida, se queda magenta y se abre el modal con la misma puntuación que el HUD.
 - [ ] `Espacio` no hace nada una vez empezada la partida.
 
 Frutas, puntos y nivel:
@@ -317,7 +337,7 @@ Frutas, puntos y nivel:
 - [ ] Tras la quinta fruta normal, el HUD muestra nivel 02, la puntuación por frutas normales es 50 y aparece la fruta extra con su marco amarillo.
 - [ ] Comer esa fruta extra en el nivel 2 suma 100 puntos, alarga la serpiente 1 segmento y no cambia el nivel.
 - [ ] Sin comerla, la fruta extra parpadea en los últimos 2 s y desaparece a los 6 s.
-- [ ] La serpiente avanza más rápido en cada nivel, hasta el 11.
+- [ ] La serpiente avanza más rápido en cada nivel, hasta el 12.
 - [ ] Con la longitud máxima cambiada de forma temporal a 10 en el código, la partida termina al llegar a 10 segmentos, con los puntos de la última fruta sumados y la serpiente en verde. El cambio se deshace después.
 
 Estilos:
@@ -334,10 +354,10 @@ Estilos:
 Plataforma:
 
 - [ ] Al entrar en `/games/serpentina/play` se ve SERPENTINA, sus controles y "PULSA ESPACIO PARA EMPEZAR", y la serpiente no se mueve.
-- [ ] El HUD empieza con puntuación 0 y nivel 01, sin el apartado "Vidas".
+- [ ] El HUD empieza con puntuación 0, nivel 01 y 3 vidas.
 - [ ] El botón PAUSA, `P` y `Escape` congelan el juego. Al reanudar, la serpiente sigue desde la misma celda y la fruta extra conserva su tiempo.
 - [ ] Cambiar de pestaña, o ir a `/games` y volver con "atrás", deja la misma partida en "EN PAUSA".
-- [ ] FIN abre el modal con la puntuación actual. JUGAR DE NUEVO vuelve a la pantalla de inicio con la puntuación a 0 y 3 segmentos.
+- [ ] FIN abre el modal con la puntuación actual. JUGAR DE NUEVO vuelve a la pantalla de inicio con la puntuación a 0, 3 vidas y 3 segmentos.
 - [ ] Las flechas y el espacio no mueven la página. Escribir en el modal, incluidas W, A, S, D y P, no afecta al juego.
 - [ ] La imagen ocupa toda la CRT sin deformarse y se ve nítida con `devicePixelRatio` 2.
 - [ ] Ningún texto visible usa el nombre comercial de otro juego.
@@ -348,6 +368,7 @@ Leaderboard y catálogo:
 - [ ] La siguiente visita a `/games/serpentina`, `/salon?juego=serpentina` y `/games` ya incluye esa marca.
 - [ ] Tras JUGAR DE NUEVO, la siguiente partida se guarda como otra fila.
 - [ ] La fila `serpentina` de `games` coincide con `GAMES`, y el archivo de migración tiene la versión aplicada.
+- [ ] La portada muestra la serpiente por celdas y la fruta, sin deformarse, en `/games`, `/games/serpentina` y `/`.
 - [ ] `/salon` sin parámetros sigue abriendo BLOQUE BUSTER.
 
 Calidad:
@@ -369,7 +390,8 @@ Mecánicas:
 - **No:** subir la velocidad con cada fruta, ni nivel cada 10.
 - **Sí:** puntos multiplicados por el nivel. Premian jugar a más velocidad y evitan empates.
 - **No:** puntos fijos ni bono por rapidez.
-- **Sí:** sin vidas. Reaparecer con 3 segmentos convertiría un choque en una ventaja.
+- **Sí:** 3 vidas y velocidad inicial de 220 ms. Es un cambio hecho al terminar la implementación: el spec aprobado no tenía vidas y empezaba en 160 ms.
+- **Sí:** reaparecer con la misma longitud. Volver a 3 segmentos convertiría un choque en una ventaja.
 - **Sí:** terminar al llenar el tablero. No queda sitio para otra fruta.
 - **No:** volver a 3 segmentos y seguir.
 
@@ -392,7 +414,7 @@ Aspecto y sonido:
 
 Plataforma:
 
-- **Sí:** reutilizar la entrada `serpentina` y corregir solo `long`. Hablaba de núcleos magenta y de acelerar con cada bocado.
+- **Sí:** reutilizar la entrada `serpentina` y corregir `long`. Hablaba de núcleos magenta y de acelerar con cada bocado.
 - **Sí:** usar los sprites y anotar el riesgo de licencia. Decisión del usuario.
 - **No:** crédito visible en el juego, ni dibujar las frutas por código.
 
@@ -412,7 +434,7 @@ Plataforma:
 - Controles táctiles y ratón.
 - Aceleración voluntaria, obstáculos, muros y power-ups.
 - Estilos para la serpiente y estilo guardado en el navegador.
-- Cambios en la portada, el título o el texto corto del catálogo.
+- Cambios en el título o el texto corto del catálogo.
 - Cambios en el contrato `GameEngine`, el Reproductor o las tablas.
 
 Cada uno, si llega, va en su propio spec.
