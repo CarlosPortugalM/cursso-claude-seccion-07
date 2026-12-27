@@ -22,11 +22,18 @@ export const EYE_FORWARD = 10;
 export const EYE_SIDE = 9;
 export const BODY_ALPHA = 0.75;
 
+// ── Vidas ───────────────────────────────────────────────────────────────────
+export const START_LIVES = 3;
+/** Segundos que se ve la mordida antes de reaparecer. */
+export const BITE_TIME = 0.8;
+/** Segundos quieta en la salida, para reaccionar antes de avanzar. */
+export const RESPAWN_TIME = 1;
+
 // ── Velocidad y nivel ───────────────────────────────────────────────────────
 /** Segundos por celda en el nivel 1. */
-export const START_INTERVAL = 0.16;
+export const START_INTERVAL = 0.22;
 /** Segundos que se restan en cada nivel. */
-export const INTERVAL_STEP = 0.01;
+export const INTERVAL_STEP = 0.015;
 export const MIN_INTERVAL = 0.06;
 /** Frutas normales por nivel. */
 export const FRUITS_PER_LEVEL = 5;

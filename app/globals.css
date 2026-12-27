@@ -459,16 +459,52 @@
   image-rendering: pixelated;
 }
 
-.cover-snake { background: linear-gradient(135deg,#003a2a,#0a0a18); }
+/* Tablero de 16 columnas: `--u` es una celda, así la portada escala con su
+   ancho. La serpiente sale por la derecha y vuelve a entrar por la izquierda. */
+.cover-snake { background: linear-gradient(135deg,#003a2a,#0a0a18); container-type: size; }
+.cover-snake::before,
 .cover-snake::after {
+  --u: 6.25cqw;
   content: "";
-  position: absolute; inset: 0;
-  background-image:
-    radial-gradient(circle at 70% 50%, var(--magenta) 0 6px, transparent 7px),
-    linear-gradient(90deg, var(--green) 0 40px, transparent 40px) 20% 50% / 200px 12px no-repeat,
-    linear-gradient(90deg, var(--green) 0 12px, transparent 12px) calc(20% + 40px) calc(50% - 12px)/12px 12px no-repeat,
-    linear-gradient(90deg, var(--green) 0 12px, transparent 12px) calc(20% + 28px) calc(50% - 12px)/12px 12px no-repeat;
-  filter: drop-shadow(0 0 6px rgba(0,255,136,0.6));
+  position: absolute;
+}
+/* La cabeza, con sus ojos. Cada sombra es un segmento del cuerpo. */
+.cover-snake::after {
+  --body: rgba(0,255,136,0.75);
+  left: calc(9.06 * var(--u)); top: calc(50% - 0.44 * var(--u));
+  width: calc(0.88 * var(--u)); height: calc(0.88 * var(--u));
+  background:
+    linear-gradient(#0a0a0f,#0a0a0f) 78% 20%/18% 18% no-repeat,
+    linear-gradient(#0a0a0f,#0a0a0f) 78% 80%/18% 18% no-repeat,
+    var(--green);
+  box-shadow:
+    0 0 calc(0.5 * var(--u)) var(--green),
+    calc(4 * var(--u)) calc(-2 * var(--u)) var(--body),
+    calc(5 * var(--u)) calc(-2 * var(--u)) var(--body),
+    calc(6 * var(--u)) calc(-2 * var(--u)) var(--body),
+    calc(-9 * var(--u)) calc(-2 * var(--u)) var(--body),
+    calc(-8 * var(--u)) calc(-2 * var(--u)) var(--body),
+    calc(-7 * var(--u)) calc(-2 * var(--u)) var(--body),
+    calc(-6 * var(--u)) calc(-2 * var(--u)) var(--body),
+    calc(-5 * var(--u)) calc(-2 * var(--u)) var(--body),
+    calc(-5 * var(--u)) calc(-1 * var(--u)) var(--body),
+    calc(-5 * var(--u)) calc(0 * var(--u)) var(--body),
+    calc(-5 * var(--u)) calc(1 * var(--u)) var(--body),
+    calc(-4 * var(--u)) calc(1 * var(--u)) var(--body),
+    calc(-3 * var(--u)) calc(1 * var(--u)) var(--body),
+    calc(-2 * var(--u)) calc(1 * var(--u)) var(--body),
+    calc(-2 * var(--u)) calc(0 * var(--u)) var(--body),
+    calc(-1 * var(--u)) calc(0 * var(--u)) var(--body);
+}
+/* La fruta: dos rectángulos en cruz y una hoja. */
+.cover-snake::before {
+  left: calc(11.8 * var(--u)); top: calc(50% - 0.9 * var(--u));
+  width: calc(1.4 * var(--u)); height: calc(1.6 * var(--u));
+  background:
+    linear-gradient(var(--green),var(--green)) 75% 0/30% 20% no-repeat,
+    linear-gradient(var(--magenta),var(--magenta)) 50% 100%/60% 80% no-repeat,
+    linear-gradient(var(--magenta),var(--magenta)) 50% 65%/100% 50% no-repeat;
+  filter: drop-shadow(0 0 6px rgba(255,0,110,0.6));
 }
 
 .cover-glot { background: radial-gradient(circle at 50% 50%, #1a002a, #0a0a18); }

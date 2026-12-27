@@ -37,7 +37,7 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
       import("./serpentina/engine").then((m) => m.createSerpentinaEngine),
     meta: {
       controls: "FLECHAS O WASD GIRAR · ANTES DE EMPEZAR, ← → CAMBIAN LA FRUTA",
-      lives: null,
+      lives: 3,
     },
   },
 };

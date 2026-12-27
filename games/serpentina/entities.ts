@@ -61,11 +61,16 @@ export function nextCell(from: Cell, direction: Direction): Cell {
 }
 
 /**
- * Si la cabeza se muerde al entrar en `target`. El último segmento no cuenta,
- * porque deja libre su celda en ese mismo avance.
+ * Si la cabeza se muerde al entrar en `target`. El último segmento solo cuenta
+ * si la serpiente crece: si no, deja libre su celda en ese mismo avance.
  */
-export function bitesItself(snake: readonly Cell[], target: Cell): boolean {
-  return snake.slice(0, -1).some((segment) => sameCell(segment, target));
+export function bitesItself(
+  snake: readonly Cell[],
+  target: Cell,
+  grows: boolean,
+): boolean {
+  const body = grows ? snake : snake.slice(0, -1);
+  return body.some((segment) => sameCell(segment, target));
 }
 
 /** Serpiente con la cabeza en `target`. Si crece, conserva el último segmento. */

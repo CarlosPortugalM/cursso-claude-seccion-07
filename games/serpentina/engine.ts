@@ -1,6 +1,7 @@
 import { MAX_SCORE } from "@/lib/scores";
 import type { CreateEngine, EnginePhase, EngineState } from "../types";
 import {
+  BITE_TIME,
   BODY_ALPHA,
   BONUS_BLINK_STEP,
   BONUS_BLINK_TIME,
@@ -18,9 +19,11 @@ import {
   H,
   MAX_LENGTH,
   PALETTE,
+  RESPAWN_TIME,
   ROWS,
   SEGMENT_SIZE,
   SELECTOR,
+  START_LIVES,
   W,
 } from "./constants";
 import {
@@ -39,11 +42,10 @@ import {
 import type { BonusFruit, Cell, Direction, Fruit } from "./entities";
 import { createSprites, FRUIT_STYLES } from "./sprites";
 
-// SERPENTINA no tiene vidas: siempre se emite 0.
 const INITIAL_STATE: EngineState = {
   phase: "ready",
   score: 0,
-  lives: 0,
+  lives: START_LIVES,
   level: 1,
 };
 
@@ -80,14 +82,22 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   // Partida
   let phase: EnginePhase = "ready";
   let score = 0;
+  let lives = START_LIVES;
   let level = 1;
   let snake: Cell[] = createSnake();
+  /**
+   * Segmentos que aún no se ven tras reaparecer. Sale uno en cada avance, hasta
+   * recuperar la longitud que tenía la serpiente.
+   */
+  let folded = 0;
   let direction: Direction = "right";
   let turns: readonly Direction[] = [];
   /** Segundos acumulados desde el último avance. */
   let elapsed = 0;
-  /** Si la partida terminó con una mordida: la serpiente se ve magenta. */
+  /** Desde la mordida hasta que reaparece, la serpiente se ve magenta. */
   let bitten = false;
+  /** Segundos que faltan para reaparecer o para volver a avanzar. */
+  let wait = 0;
   /** Frutas normales comidas. Deciden el nivel. */
   let fruitsEaten = 0;
   /** Dibujo de la última fruta que apareció, para no repetirlo. */
@@ -114,22 +124,26 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
 
   function resetGame(): void {
     score = 0;
+    lives = START_LIVES;
     level = 1;
     snake = createSnake();
+    folded = 0;
     direction = "right";
     turns = [];
     elapsed = 0;
     bitten = false;
+    wait = 0;
     fruitsEaten = 0;
     fruit = createFruit(snake);
     bonus = null;
   }
 
   function emit(): void {
-    const state: EngineState = { phase, score, lives: 0, level };
+    const state: EngineState = { phase, score, lives, level };
     if (
       state.phase === lastEmitted.phase &&
       state.score === lastEmitted.score &&
+      state.lives === lastEmitted.lives &&
       state.level === lastEmitted.level
     ) {
       return;
@@ -181,31 +195,80 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     bonus = timeLeft > 0 ? { ...bonus, timeLeft } : null;
   }
 
+  function loseLife(): void {
+    bitten = true;
+    turns = [];
+    lives--;
+    if (lives === 0) {
+      end();
+      return;
+    }
+    wait = BITE_TIME;
+    emit();
+  }
+
+  /** Vuelve a la salida con la misma longitud, puntos y nivel. */
+  function respawn(): void {
+    const length = snake.length + folded;
+    snake = createSnake();
+    folded = length - snake.length;
+    direction = "right";
+    elapsed = 0;
+    bitten = false;
+    wait = RESPAWN_TIME;
+    clearStart();
+  }
+
+  /** Aparta las frutas que estén en las celdas de salida. */
+  function clearStart(): void {
+    if (fruit && isOnSnake(fruit)) {
+      const cell = randomFreeCell(bonus ? [...snake, bonus] : snake);
+      if (cell) fruit = { ...fruit, ...cell };
+    }
+    if (bonus && isOnSnake(bonus)) {
+      const cell = randomFreeCell(fruit ? [...snake, fruit] : snake);
+      if (cell) bonus = { ...bonus, ...cell };
+    }
+  }
+
+  function isOnSnake(cell: Cell): boolean {
+    return snake.some((segment) => sameCell(segment, cell));
+  }
+
   /** Avanza una celda y gasta un giro de la cola, si lo hay. */
   function step(): void {
     direction = turns[0] ?? direction;
     turns = turns.slice(1);
 
     const target = nextCell(snake[0], direction);
-    if (bitesItself(snake, target)) {
-      bitten = true;
-      end();
-      return;
-    }
     const eatsFruit = fruit !== null && sameCell(fruit, target);
     const eatsBonus = bonus !== null && sameCell(bonus, target);
-    snake = moveSnake(snake, target, eatsFruit || eatsBonus);
+    const eats = eatsFruit || eatsBonus;
+    const grows = eats || folded > 0;
+    if (bitesItself(snake, target, grows)) {
+      loseLife();
+      return;
+    }
+    snake = moveSnake(snake, target, grows);
+    // Si come mientras se despliega, ese segmento también queda pendiente.
+    if (grows && !eats) folded--;
     if (eatsFruit) eatFruit();
     if (eatsBonus) {
       addScore(BONUS_POINTS * level);
       bonus = null;
     }
-    if (snake.length >= MAX_LENGTH) end();
+    if (snake.length + folded >= MAX_LENGTH) end();
     else emit();
   }
 
   function update(dt: number): void {
     if (phase !== "playing") return;
+    // Durante la espera no avanza nada, tampoco el tiempo de la fruta extra.
+    if (wait > 0) {
+      wait -= dt;
+      if (wait <= 0 && bitten) respawn();
+      return;
+    }
     updateBonus(dt);
     elapsed += dt;
     // `dt` es menor que el intervalo mínimo: basta un avance por frame.
@@ -392,7 +455,8 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
       return;
     }
     const turn = TURN_KEYS[event.code];
-    if (phase === "playing" && turn) turns = queueTurn(turns, direction, turn);
+    if (phase === "playing" && !bitten && turn)
+      turns = queueTurn(turns, direction, turn);
   }
 
   function onVisibilityChange(): void {
