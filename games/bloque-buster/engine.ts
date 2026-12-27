@@ -128,11 +128,15 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ball = ballOnPaddle(paddleX);
   }
 
-  /** Acción de `Espacio`. Con la pelota en juego no hace nada. */
+  /** Saca la pelota o pasa de nivel. Con la pelota en juego no hace nada. */
   function act(): void {
     if (stage === "serve") {
       ball = { ...ball, vx: 0, vy: -ballSpeed(level) };
       stage = "rally";
+    } else if (stage === "cleared") {
+      level++;
+      blocks = buildLevel(level);
+      serve();
     }
   }
 
@@ -141,7 +145,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     const steps = Math.max(1, Math.ceil((ballSpeed(level) * dt) / MAX_STEP));
     for (let i = 0; i < steps; i++) {
       stepBall(dt / steps);
-      // Pelota perdida: se descartan los pasos que quedan.
+      // Pelota perdida o nivel completado: se descartan los pasos que quedan.
       if (phase !== "playing" || stage !== "rally") return;
     }
   }
@@ -150,6 +154,10 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ball = { ...ball, x: ball.x + ball.vx * dt, y: ball.y + ball.vy * dt };
     bounceOffWalls();
     bounceOffBlocks();
+    if (blocks.length === 0) {
+      stage = "clearing";
+      return;
+    }
     if (touchesPaddle(ball, paddleX)) {
       ball = bounceOffPaddle(ball, paddleX, ballSpeed(level));
     }
@@ -200,6 +208,9 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     // Al terminar la partida, las explosiones en curso acaban.
     if (phase === "playing" || phase === "over") updateExplosions(dt);
     if (phase !== "playing") return;
+    // Al completar un nivel, la paleta y la pelota se quedan quietas.
+    if (stage === "clearing" && explosions.length === 0) stage = "cleared";
+    if (stage === "clearing" || stage === "cleared") return;
     updatePaddle(dt);
     if (stage === "serve") ball = ballOnPaddle(paddleX);
     else updateBall(dt);
@@ -224,6 +235,19 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ctx.fillRect(FIELD_X, 0, FIELD_W, BORDER);
   }
 
+  /** Aviso de nivel completado. El velo cubre solo el campo. */
+  function drawNotice(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = PALETTE.veil;
+    ctx.fillRect(FIELD_X, 0, FIELD_W, H);
+    ctx.textAlign = "center";
+    ctx.font = "bold 28px monospace";
+    ctx.fillStyle = PALETTE.notice;
+    ctx.fillText(`NIVEL ${level} COMPLETADO`, W / 2, H / 2 - 10);
+    ctx.font = "16px monospace";
+    ctx.fillStyle = PALETTE.value;
+    ctx.fillText("ESPACIO O CLIC PARA CONTINUAR", W / 2, H / 2 + 26);
+  }
+
   function draw(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = PALETTE.background;
     ctx.fillRect(0, 0, W, H);
@@ -235,6 +259,8 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ctx.fillRect(paddleX, PADDLE_Y, PADDLE_W, PADDLE_H);
     ctx.fillStyle = PALETTE.ball;
     ctx.fillRect(ball.x, ball.y, BALL_SIZE, BALL_SIZE);
+
+    if (stage === "cleared") drawNotice(ctx);
   }
 
   // ── Fases ─────────────────────────────────────────────────────────────────
@@ -293,8 +319,10 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
       return;
     }
     if (phase !== "playing") return;
-    if (event.code === "Space") act();
-    else heldKeys.add(event.code);
+    if (event.code === "Space") {
+      act();
+      emit();
+    } else heldKeys.add(event.code);
   }
 
   function onKeyup(event: KeyboardEvent): void {
