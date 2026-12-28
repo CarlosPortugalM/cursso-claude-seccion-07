@@ -25,6 +25,8 @@ npx skills@latest add Klerith/fernando-skills
 
 Los specs están en `specs/NN-slug.md` y explican el porqué de cada decisión: consulta el correspondiente antes de cambiar una funcionalidad. `/spec-impl` solo implementa specs en estado `Aprobado`, en una rama `spec-NN-slug`. No hace commits por su cuenta (`specs/.spec-config.yml`).
 
+Para decidir qué juego añadir se usa el agente `@game-planner` (`.claude/agents/game-planner.md`), que registra sus sugerencias y el veredicto de cada una en `references/game-suggerstions.md`.
+
 Para añadir un juego, o dar motor a uno simulado, se usa `/spec-juego` (`.claude/skills/spec-juego/`) en lugar de `/spec`: redacta el spec del motor, el catálogo y el leaderboard. Después se implementa con `/spec-impl`.
 
 `references/` contiene las plantillas y los juegos originales que se portan. Es material de consulta: no se importa desde la app, y los `CLAUDE.md` que incluye no aplican a este proyecto.
