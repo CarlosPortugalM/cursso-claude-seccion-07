@@ -27,7 +27,11 @@ Los specs están en `specs/NN-slug.md` y explican el porqué de cada decisión: 
 
 Para decidir qué juego añadir se usa el agente `@game-planner` (`.claude/agents/game-planner.md`), que registra sus sugerencias y el veredicto de cada una en `references/game-suggerstions.md`.
 
+Para explorar ideas sobre un tema se usa `@game-jam` (`.claude/agents/game-jam.md`): lanza tres `game-jam-designer` en paralelo, que dejan tres specs en `specs/game-jam/<game-id>.md`, sin número. El que elija el usuario se copia a `specs/` como `Borrador`, ya numerado.
+
 Para añadir un juego, o dar motor a uno simulado, se usa `/spec-juego` (`.claude/skills/spec-juego/`) en lugar de `/spec`: redacta el spec del motor, el catálogo y el leaderboard. Después se implementa con `/spec-impl`.
+
+Para configurar y validar las skins de un juego se usa `@skin-designer` (`.claude/agents/skin-designer.md`), indicándole cuál: trabaja en uno por encargo y registra el estado en `references/game-with-themes.md`. Cada juego con motor debe tener al menos `clasico` (por defecto), `neon` y `retro`, legibles en modo oscuro y claro. Edita el motor directamente, sin spec.
 
 `references/` contiene las plantillas y los juegos originales que se portan. Es material de consulta: no se importa desde la app, y los `CLAUDE.md` que incluye no aplican a este proyecto.
 
