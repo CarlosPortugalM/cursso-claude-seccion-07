@@ -33,6 +33,8 @@ Para añadir un juego, o dar motor a uno simulado, se usa `/spec-juego` (`.claud
 
 Para configurar y validar las skins de un juego se usa `@skin-designer` (`.claude/agents/skin-designer.md`), indicándole cuál: trabaja en uno por encargo y registra el estado en `references/game-with-themes.md`. Cada juego con motor debe tener al menos `clasico` (por defecto), `neon` y `retro`, legibles en modo oscuro y claro. Edita el motor directamente, sin spec.
 
+Para revisar y corregir la versión móvil, tanto las páginas como el Reproductor táctil, se usa `@mobile-porter` (`.claude/agents/mobile-porter.md`). Su referencia es el spec 10. Se le puede indicar una pantalla o un juego; si no, revisa toda la plataforma.
+
 `references/` contiene las plantillas y los juegos originales que se portan. Es material de consulta: no se importa desde la app, y los `CLAUDE.md` que incluye no aplican a este proyecto.
 
 ## Comandos
