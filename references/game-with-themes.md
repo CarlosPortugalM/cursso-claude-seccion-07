@@ -7,7 +7,7 @@ Todo juego debe tener al menos Clásico (por defecto), Neón y Retro, legibles e
 | Juego | Id | Clásico | Neón | Retro | Adicionales | Por defecto | Oscuro | Claro | Estado | Fecha |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ROCAS | `rocas` | Sí | Sí | Sí | — | Clásico | Validado | Validado | Completo | 2026-12-30 |
-| CAÍDA | `caida` | No | Sí | Sí | Pastel, Pixel art | Neón | Sin validar | No | Incompleto | — |
+| CAÍDA | `caida` | Sí | Sí | Sí | Pastel, Pixel art | Clásico | Validado | Validado | Completo | 2026-12-30 |
 | BLOQUE BUSTER | `bloque-buster` | Sí | Sí | Sí | — | Clásico | Validado | Validado | Completo | 2026-12-30 |
 | SERPENTINA | `serpentina` | Sí | Sí | Sí | — | Clásico | Validado | Validado | Completo | 2026-12-30 |
 

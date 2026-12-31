@@ -292,10 +292,9 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
       ctx.fillText(`SONIDO ${sound.isMuted() ? "NO" : "SÍ"} · M`, RIGHT_X, 44);
       ctx.fillText(`SKIN ${skin.name} · K`, RIGHT_X, 66);
     }
-    // El crédito acompaña a los sprites: las demás skins no los usan.
-    if (look.style !== "sprites") return;
+    if (!skin.credit) return;
     ctx.font = "12px monospace";
-    ctx.fillText("SPRITES: PETRAHEIM", RIGHT_X, 572);
+    ctx.fillText(skin.credit, RIGHT_X, 572);
   }
 
   /** Aviso de nivel completado. El velo cubre solo el campo. */
@@ -419,9 +418,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
       return;
     }
     if (code === "KeyM") {
-      sound.toggleMuted();
-      // En pausa no se dibuja: se pide una imagen con el cambio.
-      needsRedraw = true;
+      toggleSound();
       return;
     }
     if (code === "KeyK") {
@@ -437,6 +434,12 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
       act();
       emit();
     } else heldKeys.add(code);
+  }
+
+  function toggleSound(): void {
+    sound.toggleMuted();
+    // En pausa no se dibuja: se pide una imagen con el cambio.
+    needsRedraw = true;
   }
 
   function onKeyup(event: KeyboardEvent): void {
@@ -597,6 +600,11 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     press,
     release,
     setDisplay,
+    sound: {
+      isMuted: sound.isMuted,
+      subscribe: sound.onMutedChange,
+      toggle: toggleSound,
+    },
     appearance: {
       skins: SKINS,
       get: () => appearance,

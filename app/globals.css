@@ -1477,7 +1477,9 @@
   }
   .hud-actions .btn::before { display: none; }
   .hud-actions .btn:active { background: var(--print); }
-  .av-player[data-phase="playing"] .hud-actions .btn:not(:first-child) { display: none; }
+  /* Fuera de la partida, estos botones están en el panel. */
+  .av-player:not([data-phase="playing"]) .hud-actions,
+  .hud-actions .btn:not(:first-child) { display: none; }
 
   .crt,
   .player-look + .crt {
@@ -1547,6 +1549,65 @@
     justify-content: space-between;
     padding: 0 14px;
   }
+
+  /* Panel de inicio y de pausa: ocupa también las filas de la marca y PAUSA. */
+  .av-player:is([data-phase="ready"], [data-phase="paused"]) .touch-zone { grid-row: brand-start / actions-end; padding: 0 8px; align-items: safe center; }
+  .av-player:is([data-phase="ready"], [data-phase="paused"])::after,
+  .av-player:is([data-phase="ready"], [data-phase="paused"]) .handheld-brand { display: none; }
+  .touch-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 100%;
+    margin-inline: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .panel-row { display: flex; flex-shrink: 0; gap: 6px; align-items: center; }
+  .panel-key {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    height: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--pill);
+    color: #fff;
+    font-family: var(--pixel);
+    font-size: 9px;
+    white-space: nowrap;
+    box-shadow: inset 0 2px 2px rgba(255,255,255,0.25), inset 0 -3px 3px rgba(0,0,0,0.3);
+  }
+  .panel-key.main { flex: 1.4; background: #8c1f55; font-size: 11px; }
+  .panel-key:active { background: var(--print); }
+  .panel-key:disabled { opacity: 0.5; }
+  .panel-key.arrow { flex: 0 0 64px; }
+  .panel-key.arrow > span { width: 14px; height: 12px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .panel-key.arrow.left > span { rotate: -90deg; }
+  .panel-key.arrow.right > span { rotate: 90deg; }
+  .panel-option { flex: 1; text-align: center; font-family: var(--pixel); font-size: 10px; }
+  .panel-credit { margin: 0; flex-shrink: 0; text-align: center; font-size: 10px; line-height: 12px; }
+
+  .touch-panel .look-group { flex-shrink: 0; flex-wrap: wrap; gap: 2px; padding: 1px; border-radius: 8px; background: rgba(42,44,107,0.16); }
+  .touch-panel .look-label { width: 36px; margin: 0; padding-left: 6px; font-size: 11px; color: var(--print); }
+  .touch-panel .look-option {
+    flex: 1 1 auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--print);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .touch-panel .look-option[aria-pressed="true"] { background: var(--print); color: #fff; }
 
   /* Cruceta: cinco celdas unidas. Lo que mide cada una depende del hueco. */
   .dpad {
@@ -1633,6 +1694,17 @@
   .touch-zone { display: contents; }
   .dpad { --cell: 44px; grid-area: left; align-self: end; justify-self: center; }
   .rounds { --round: 56px; grid-area: right; align-self: end; justify-self: center; }
+
+  /* Con el panel, la columna derecha crece y la pantalla se corre a la izquierda. */
+  .av-player:is([data-phase="ready"], [data-phase="paused"]) {
+    --screen-w: min(
+      100vw - var(--pl) - var(--pr) - 396px,
+      (100dvh - var(--pt) - var(--pb) - var(--chrome)) * var(--ratio)
+    );
+    grid-template-columns: 136px minmax(0, 1fr) 220px;
+  }
+  .touch-panel { grid-area: 1 / 3 / -1 / 4; align-self: center; }
+  .touch-panel .look-label { display: none; }
   .hud-stats { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 8px; padding: 4px; }
   .hud-actions { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 4px; }
   .crt, .player-look + .crt { align-self: center; padding: 0 12px 12px; border-bottom-right-radius: 32px; }

@@ -13,6 +13,7 @@ export function createSound() {
   // Todo pasa por aquí: silenciar corta también lo que está sonando.
   let master: GainNode | null = null;
   let muted = false;
+  const mutedListeners = new Set<() => void>();
   /** Se conservan al cerrar el contexto: sirven para los siguientes. */
   const buffers = new Map<SoundName, AudioBuffer>();
 
@@ -64,6 +65,12 @@ export function createSound() {
   function toggleMuted(): void {
     muted = !muted;
     if (master) master.gain.value = volume();
+    mutedListeners.forEach((listener) => listener());
+  }
+
+  function onMutedChange(listener: () => void): () => void {
+    mutedListeners.add(listener);
+    return () => mutedListeners.delete(listener);
   }
 
   function play(name: SoundName): void {
@@ -84,6 +91,7 @@ export function createSound() {
     suspend,
     close,
     toggleMuted,
+    onMutedChange,
     isMuted: (): boolean => muted,
     playBounce: (): void => play("bounce"),
     playBreak: (): void => play("break"),

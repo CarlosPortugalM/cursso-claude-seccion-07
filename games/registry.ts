@@ -59,6 +59,7 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
       controls:
         "← → MOVER · ↑ Z GIRAR · ↓ BAJAR · ESPACIO SOLTAR · M SONIDO · K SKIN",
       lives: null,
+      skins: true,
       touch: {
         buttons: [
           {
@@ -102,6 +103,8 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
             row: 1,
           },
         ],
+        // NARROW_VIEW: el tablero y el panel de la derecha.
+        narrow: { w: 464, h: 568 },
       },
     },
   },

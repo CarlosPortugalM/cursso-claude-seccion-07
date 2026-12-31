@@ -7,7 +7,6 @@ import {
   CELL,
   FLASH_ALPHA,
   FLASH_TIME,
-  PALETTE,
   PARTICLE_GRAVITY,
   PARTICLE_LIFE,
   PARTICLE_SIZE_MAX,
@@ -18,18 +17,19 @@ import {
   PARTICLE_VY_MIN,
   TINT_FADE_TIME,
 } from "./constants";
-import type { Point } from "./entities";
+import type { Destroyed, Point } from "./entities";
+import type { Look, Tone } from "./skins";
 
 // ── Tipos ───────────────────────────────────────────────────────────────────
 
-/** Bloque eliminado, con el color que tenía al desaparecer. */
-export type ColoredBlock = Point & { color: string };
-export type BannerLine = { text: string; color: string; size: number };
+// Guardan el tipo de pieza o el tono, no el color: si cambia la skin, los
+// efectos en curso cambian con ella.
+export type BannerLine = { text: string; tone: Tone; size: number };
 
 // `age` son los segundos transcurridos desde que empezó el efecto.
 type Flash = { row: number; age: number };
-type Fade = ColoredBlock & { age: number };
-type Particle = ColoredBlock & {
+type Fade = Destroyed & { age: number };
+type Particle = Destroyed & {
   vx: number;
   vy: number;
   size: number;
@@ -59,19 +59,20 @@ function advance<T extends { age: number }>(
     .filter((item) => item.age < life);
 }
 
-/** Texto con contorno negro, para que se lea encima de los bloques. */
+/** Texto con contorno del color del fondo, para que se lea encima de los bloques. */
 export function drawOutlinedText(
   ctx: CanvasRenderingContext2D,
   text: string,
   x: number,
   y: number,
-  color: string,
+  look: Look,
+  tone: Tone,
 ): void {
   ctx.lineWidth = 6;
   ctx.lineJoin = "round";
-  ctx.strokeStyle = PALETTE.background;
+  ctx.strokeStyle = look.background;
   ctx.strokeText(text, x, y);
-  ctx.fillStyle = color;
+  ctx.fillStyle = look.tones[tone];
   ctx.fillText(text, x, y);
 }
 
@@ -99,17 +100,17 @@ export function createEffects() {
     flashes.push(...rows.map((row) => ({ row, age: 0 })));
   }
 
-  function fadeBlocks(blocks: ColoredBlock[]): void {
+  function fadeBlocks(blocks: Destroyed[]): void {
     fades.push(...blocks.map((block) => ({ ...block, age: 0 })));
   }
 
   /** Cada bloque suelta una partícula de su color desde su centro. */
-  function burst(blocks: ColoredBlock[]): void {
-    for (const { x, y, color } of blocks) {
+  function burst(blocks: Destroyed[]): void {
+    for (const { x, y, type } of blocks) {
       particles.push({
         x: BOARD_X + (x + 0.5) * CELL,
         y: BOARD_Y + (y + 0.5) * CELL,
-        color,
+        type,
         vx: rand(PARTICLE_VX_MIN, PARTICLE_VX_MAX),
         vy: rand(PARTICLE_VY_MIN, PARTICLE_VY_MAX),
         size: rand(PARTICLE_SIZE_MIN, PARTICLE_SIZE_MAX),
@@ -155,15 +156,15 @@ export function createEffects() {
   }
 
   /** Destellos, desvanecidos y partículas, recortados al tablero. */
-  function drawBlocks(ctx: CanvasRenderingContext2D): void {
+  function drawBlocks(ctx: CanvasRenderingContext2D, look: Look): void {
     ctx.save();
     ctx.beginPath();
     ctx.rect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
     ctx.clip();
 
-    for (const { x, y, color, age } of fades) {
+    for (const { x, y, type, age } of fades) {
       ctx.globalAlpha = 1 - age / TINT_FADE_TIME;
-      ctx.fillStyle = color;
+      ctx.fillStyle = look.pieces[type].color;
       ctx.fillRect(
         BOARD_X + x * CELL + 1,
         BOARD_Y + y * CELL + 1,
@@ -172,15 +173,15 @@ export function createEffects() {
       );
     }
 
-    ctx.fillStyle = PALETTE.flash;
+    ctx.fillStyle = look.flash;
     for (const { row, age } of flashes) {
       ctx.globalAlpha = FLASH_ALPHA * (1 - age / FLASH_TIME);
       ctx.fillRect(BOARD_X, BOARD_Y + row * CELL, BOARD_W, CELL);
     }
 
-    for (const { x, y, vx, vy, size, color, age } of particles) {
+    for (const { x, y, vx, vy, size, type, age } of particles) {
       ctx.globalAlpha = 1 - age / PARTICLE_LIFE;
-      ctx.fillStyle = color;
+      ctx.fillStyle = look.pieces[type].color;
       ctx.fillRect(
         x + vx * age - size / 2,
         y + vy * age + (PARTICLE_GRAVITY * age * age) / 2 - size / 2,
@@ -191,7 +192,7 @@ export function createEffects() {
     ctx.restore();
   }
 
-  function drawBanner(ctx: CanvasRenderingContext2D): void {
+  function drawBanner(ctx: CanvasRenderingContext2D, look: Look): void {
     if (!banner) return;
     const progress = banner.age / BANNER_TIME;
     const scale = 0.6 + 0.4 * Math.min(1, banner.age / BANNER_POP_TIME);
@@ -205,11 +206,11 @@ export function createEffects() {
     ctx.globalAlpha = Math.min(1, (1 - progress) / (1 - BANNER_FADE_FROM));
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    for (const { text, color, size } of banner.lines) {
+    for (const { text, tone, size } of banner.lines) {
       const lineHeight = size + BANNER_LINE_GAP;
       ctx.font = `bold ${Math.round(size * scale)}px monospace`;
       const centerX = BOARD_X + BOARD_W / 2;
-      drawOutlinedText(ctx, text, centerX, y + lineHeight / 2, color);
+      drawOutlinedText(ctx, text, centerX, y + lineHeight / 2, look, tone);
       y += lineHeight;
     }
     ctx.restore();

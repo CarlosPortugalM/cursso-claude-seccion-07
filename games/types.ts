@@ -20,7 +20,8 @@ export type Appearance = { skinId: string; mode: ColorModeSetting };
 
 /** Skins y modo de color que el Reproductor ofrece en su selector. */
 export type AppearanceControl = {
-  skins: readonly { id: string; name: string }[];
+  /** `credit`: autoría de los gráficos de esa skin, si hay que mostrarla. */
+  skins: readonly { id: string; name: string; credit?: string }[];
   /** Devuelve la misma referencia mientras no haya cambios. */
   get(): Appearance;
   /** Avisa de los cambios, también de los hechos con el teclado. */
@@ -29,9 +30,18 @@ export type AppearanceControl = {
   setMode(mode: ColorModeSetting): void;
 };
 
+export type SoundControl = {
+  isMuted(): boolean;
+  /** Avisa también de los cambios hechos con el teclado. */
+  subscribe(listener: () => void): () => void;
+  toggle(): void;
+};
+
 export interface GameEngine {
   /** Solo en los juegos con selector de aspecto (`EngineMeta.skins`). */
   appearance?: AppearanceControl;
+  /** Solo en los juegos con sonido. */
+  sound?: SoundControl;
 
   /** Registra los listeners y arranca el rAF. Idempotente. */
   attach(canvas: HTMLCanvasElement): void;

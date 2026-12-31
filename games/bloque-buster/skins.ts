@@ -38,6 +38,8 @@ export type Look = {
 export type Skin = {
   id: SkinId;
   name: string;
+  /** Acompaña a los sprites: las demás skins no los usan. */
+  credit?: string;
   looks: Record<ColorMode, Look>;
 };
 
@@ -83,6 +85,7 @@ export const SKINS: readonly Skin[] = [
   {
     id: "clasico",
     name: "CLÁSICO",
+    credit: "SPRITES: PETRAHEIM",
     looks: {
       dark: {
         style: "sprites",

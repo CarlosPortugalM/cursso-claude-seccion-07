@@ -143,7 +143,7 @@ En modo táctil y vertical, CAÍDA y BLOQUE BUSTER muestran solo una parte del m
 | Juego         | Zona visible                  | Tamaño  |
 | ------------- | ----------------------------- | ------- |
 | BLOQUE BUSTER | X de 160 a 640, Y de 0 a 600  | 480×600 |
-| CAÍDA         | X de 168 a 632, Y de 16 a 584 | 464×568 |
+| CAÍDA         | X de 252 a 716, Y de 16 a 584 | 464×568 |
 
 - El mundo lógico sigue siendo de 800×600. No cambian posiciones, colisiones, velocidades ni puntos.
 - El buffer mide lo que la zona visible por la densidad, y el dibujo se traslada a su esquina.
@@ -153,14 +153,14 @@ En modo táctil y vertical, CAÍDA y BLOQUE BUSTER muestran solo una parte del m
 
 - El crédito "SPRITES: PETRAHEIM" pasa al panel de inicio y de pausa mientras la vista estrecha esté activa y la skin use los sprites.
 
-**CAÍDA.** El tablero ocupa todo el alto y quedan 92 px a cada lado. Los paneles se recolocan:
+**CAÍDA.** El tablero ocupa todo el alto, pegado a la izquierda. Toda la información va a su derecha, desde X = 558, en este orden:
 
-| Elemento       | Posición                       | Texto                                                                       |
-| -------------- | ------------------------------ | --------------------------------------------------------------------------- |
-| LÍNEAS y COMBO | Izquierda, alineados a X = 250 | Tamaños actuales                                                            |
-| ENCADENADO     | Izquierda, alineado a X = 250  | 14 px en negrita                                                            |
-| SIGUIENTE      | Derecha, desde X = 550         | Rejilla de 4×4 con celdas de 20 px                                          |
-| CARGA          | Derecha, desde X = 550         | 14 px y un renglón por palabra o grupo: `HABILIDAD` / `CONGELAR` / `ACTIVA` |
+| Elemento       | Posición                          | Texto                                                                                |
+| -------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
+| SIGUIENTE      | Arriba                            | Tamaño actual                                                                        |
+| CARGA          | Debajo de SIGUIENTE               | Tamaño actual, y un renglón por palabra o grupo: `HABILIDAD` / `CONGELAR` / `ACTIVA` |
+| LÍNEAS y COMBO | Debajo de CARGA, en un sitio fijo | Tamaños actuales                                                                     |
+| ENCADENADO     | Debajo de COMBO                   | Tamaño actual                                                                        |
 
 Ningún texto pisa el tablero ni sale de la zona visible.
 
@@ -365,6 +365,7 @@ Añadidas durante la implementación, el 2026-12-30:
 - **Sí:** PROPULSAR en un botón redondo. En la cruceta no se podría girar y propulsar a la vez con dedos distintos.
 - **No:** nombres ni logotipos de la consola original.
 - **Sí:** marco de 8 px por lado en vertical, y CAÍDA sin los márgenes de arriba y abajo. El usuario pidió aprovechar más la pantalla.
+- **Sí:** en CAÍDA, líneas y combo debajo de la carga en la vista estrecha. Lo pidió el usuario. Un solo panel cabe con sus tamaños actuales, sin reducir la letra.
 - **No:** ROCAS y SERPENTINA más altas en vertical. Cambiaría el campo de juego y el ranking no sería comparable.
 - **Sí:** adelantar al paso 4 la vista estrecha de BLOQUE BUSTER, con su `setDisplay` y sus eventos de puntero. La de CAÍDA espera a sus skins.
 

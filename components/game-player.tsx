@@ -22,6 +22,7 @@ import { useUser } from "@/lib/user";
 import { getEngineMeta } from "@/games/registry";
 import { AppearancePicker } from "@/components/appearance-picker";
 import { TouchControls } from "@/components/touch-controls";
+import { TouchPanel } from "@/components/touch-panel";
 import { useGameEngine } from "@/games/use-game-engine";
 import type { EngineCallbacks, EngineState } from "@/games/types";
 
@@ -336,8 +337,20 @@ export function GamePlayer({ game }: { game: Game }) {
         ARCADE VAULT
       </div>
       <div className="touch-zone">
-        {engineMeta && (
-          <TouchControls buttons={engineMeta.touch.buttons} engine={engine} />
+        {phase === "ready" || phase === "paused" ? (
+          <TouchPanel
+            phase={phase}
+            engine={engine}
+            readyOption={engineMeta?.touch.readyOption}
+            showCredit={narrow}
+            exitHref={`/games/${game.id}`}
+            onResume={togglePause}
+            onEnd={finish}
+          />
+        ) : (
+          engineMeta && (
+            <TouchControls buttons={engineMeta.touch.buttons} engine={engine} />
+          )
         )}
       </div>
 

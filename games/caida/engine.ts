@@ -1,5 +1,12 @@
 import { MAX_SCORE } from "@/lib/scores";
-import type { CreateEngine, EnginePhase, EngineState } from "../types";
+import type {
+  Appearance,
+  ColorModeSetting,
+  CreateEngine,
+  Display,
+  EnginePhase,
+  EngineState,
+} from "../types";
 import {
   BOARD_H,
   BOARD_W,
@@ -16,16 +23,16 @@ import {
   FREEZE_TIME,
   FREEZE_VEIL_ALPHA,
   GHOST_ALPHA,
-  GLOW,
   H,
   HARD_DROP_POINTS,
   LEFT_X,
+  NARROW_VIEW,
+  NARROW_X,
   LINES_PER_POWER,
   LOCK_DELAY,
   LOCK_RESETS,
   NEXT_CELLS,
   NEXT_Y,
-  PALETTE,
   POWER_BLOCK_POINTS,
   POWER_INFO,
   PULSE_TIME,
@@ -35,11 +42,10 @@ import {
   SIDE_DELAY,
   SIDE_REPEAT,
   SOFT_DROP_POINTS,
-  T_TYPE,
   W,
 } from "./constants";
 import { createEffects, drawOutlinedText } from "./effects";
-import type { BannerLine, ColoredBlock } from "./effects";
+import type { BannerLine } from "./effects";
 import {
   applyPower,
   clearPoints,
@@ -63,15 +69,17 @@ import {
   rotatePiece,
   tSpinPoints,
 } from "./entities";
-import type {
-  Board,
-  Clear,
-  Destroyed,
-  Piece,
-  PieceType,
-  Power,
-} from "./entities";
-import { loadSkin, nextSkin, saveSkin } from "./skins";
+import type { Board, Clear, Piece, PieceType, Power } from "./entities";
+import {
+  drawBlock,
+  loadMode,
+  loadSkin,
+  nextSkin,
+  saveMode,
+  saveSkin,
+  SKINS,
+} from "./skins";
+import type { Look, Skin } from "./skins";
 import { createSound } from "./sound";
 
 const INITIAL_STATE: EngineState = {
@@ -101,21 +109,22 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * Borde y letra de una pieza con power-up. `x` e `y` son el origen en píxeles
- * de la rejilla en la que está la pieza.
+ * de la rejilla en la que está la pieza. `pulse`, de -1 a 1, es el momento del
+ * latido: cambia el tamaño y no la opacidad, para que siempre contraste.
  */
 function drawPowerMark(
   ctx: CanvasRenderingContext2D,
+  look: Look,
   piece: Piece,
   power: Power,
   x: number,
   y: number,
-  alpha: number,
+  pulse: number,
 ): void {
-  const { color, letter } = POWER_INFO[power];
+  const { letter } = POWER_INFO[power];
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = look.tones[power];
+  ctx.lineWidth = 3 + pulse;
   for (const cell of pieceCells(piece)) {
     ctx.strokeRect(
       x + cell.x * CELL + 1.5,
@@ -127,13 +136,14 @@ function drawPowerMark(
   const center = pieceCenter(piece);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "bold 26px monospace";
+  ctx.font = `bold ${26 + 3 * pulse}px monospace`;
   drawOutlinedText(
     ctx,
     letter,
     x + (center.x + 0.5) * CELL,
     y + (center.y + 0.5) * CELL,
-    color,
+    look,
+    power,
   );
   ctx.restore();
 }
@@ -141,6 +151,7 @@ function drawPowerMark(
 /** Etiqueta con su valor debajo. `y` es la línea base de la etiqueta. */
 function drawStat(
   ctx: CanvasRenderingContext2D,
+  look: Look,
   label: string,
   value: string,
   x: number,
@@ -148,10 +159,10 @@ function drawStat(
   size: number,
 ): void {
   ctx.font = "14px monospace";
-  ctx.fillStyle = PALETTE.label;
+  ctx.fillStyle = look.tones.label;
   ctx.fillText(label, x, y);
   ctx.font = `bold ${size}px monospace`;
-  ctx.fillStyle = PALETTE.value;
+  ctx.fillStyle = look.tones.value;
   ctx.fillText(value, x, y + size + 6);
 }
 
@@ -181,14 +192,14 @@ function drawGrid(
 function pointsLine(points: number, size: number): BannerLine {
   return {
     text: `+${points.toLocaleString("es-ES")}`,
-    color: PALETTE.flash,
+    tone: "value",
     size,
   };
 }
 
 const TSPIN_LINE: BannerLine = {
   text: "GIRO EN T",
-  color: PALETTE.pieces[T_TYPE],
+  tone: "tSpin",
   size: 28,
 };
 
@@ -197,20 +208,20 @@ function clearBanner(clear: Clear, points: number): BannerLine[] {
   const { lines, combo } = clear;
   const banner: BannerLine[] = [];
   if (clear.chained) {
-    banner.push({ text: "ENCADENADO ×1,5", color: PALETTE.chain, size: 18 });
+    banner.push({ text: "ENCADENADO ×1,5", tone: "chain", size: 18 });
   }
   if (clear.tSpin) banner.push(TSPIN_LINE);
   banner.push({
     text: lines === 1 ? "1 LÍNEA" : `${lines} LÍNEAS`,
-    color: lines >= 4 ? PALETTE.border : PALETTE.value,
+    tone: lines >= 4 ? "four" : "value",
     size: lines >= 4 ? 34 : 22,
   });
   if (combo >= 2) {
     const size = 22 + Math.min(combo, 8) * 2;
-    banner.push({ text: `COMBO ×${combo}`, color: PALETTE.combo, size });
+    banner.push({ text: `COMBO ×${combo}`, tone: "combo", size });
   }
   if (clear.clean) {
-    banner.push({ text: "TABLERO LIMPIO", color: PALETTE.clean, size: 26 });
+    banner.push({ text: "TABLERO LIMPIO", tone: "clean", size: 26 });
   }
   banner.push(pointsLine(points, 20));
   return banner;
@@ -243,6 +254,10 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   // ── Preferencias ──────────────────────────────────────────────────────────
   // No se reinician con la partida.
   let skin = loadSkin();
+  let mode = loadMode();
+  let look: Look = skin.looks.dark; // `attach` lo ajusta al modo elegido
+  let appearance: Appearance = { skinId: skin.id, mode };
+  const appearanceListeners = new Set<() => void>();
   const sound = createSound();
 
   // ── Teclas mantenidas ─────────────────────────────────────────────────────
@@ -258,7 +273,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let needsRedraw = false;
+  let display: Display = { touch: false, narrow: false };
   let dprQuery: MediaQueryList | null = null;
+  let darkQuery: MediaQueryList | null = null;
   let lastEmitted: EngineState = INITIAL_STATE;
 
   function drawPiece(power: Power | null = null): Piece {
@@ -335,29 +352,21 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     if (power === "freeze") freezeTimer = FREEZE_TIME;
 
     sound.playPower(power);
-    const blocks = colored(result.destroyed);
+    const blocks = result.destroyed;
     effects.burst(blocks);
     if (power === "tint") effects.fadeBlocks(blocks);
     if (power === "bomb" || power === "gravity" || power === "ray") {
       effects.startShake(SHAKES[power].amplitude, SHAKES[power].time);
     }
 
-    const { name, color } = POWER_INFO[power];
-    const banner: BannerLine[] = [{ text: name, color, size: 28 }];
+    const { name } = POWER_INFO[power];
+    const banner: BannerLine[] = [{ text: name, tone: power, size: 28 }];
     if (blocks.length > 0) {
       const points = blocks.length * POWER_BLOCK_POINTS * level;
       addScore(points);
       banner.push(pointsLine(points, 18));
     }
     return banner;
-  }
-
-  function colored(blocks: Destroyed[]): ColoredBlock[] {
-    return blocks.map(({ x, y, type }) => ({
-      x,
-      y,
-      color: skin.colors[type],
-    }));
   }
 
   /** Quita las filas completas y devuelve los renglones del rótulo. */
@@ -373,7 +382,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     }
 
     effects.flashRows(rows);
-    effects.burst(colored(rowBlocks(board, rows)));
+    effects.burst(rowBlocks(board, rows));
     board = removeRows(board, rows);
     combo++;
     const hard = tSpin || rows.length >= 4;
@@ -511,25 +520,57 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
 
   // ── Dibujo ────────────────────────────────────────────────────────────────
 
-  function drawBlock(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    type: PieceType,
-  ): void {
-    skin.drawBlock(ctx, x, y, skin.colors[type]);
-  }
-
   function setGlow(ctx: CanvasRenderingContext2D, type: PieceType): void {
-    if (!skin.glow) return;
-    ctx.shadowColor = skin.colors[type];
-    ctx.shadowBlur = GLOW;
+    if (look.glow === 0) return;
+    ctx.shadowColor = look.pieces[type].color;
+    ctx.shadowBlur = look.glow;
   }
 
   function drawPieceCells(ctx: CanvasRenderingContext2D, piece: Piece): void {
     for (const { x, y } of pieceCells(piece)) {
-      drawBlock(ctx, BOARD_X + x * CELL, BOARD_Y + y * CELL, piece.type);
+      drawBlock(ctx, look, BOARD_X + x * CELL, BOARD_Y + y * CELL, piece.type);
     }
+  }
+
+  /** Silueta del fantasma, solo por los lados que dan al exterior. */
+  function drawGhostOutline(ctx: CanvasRenderingContext2D, ghost: Piece): void {
+    const cells = pieceCells(ghost);
+    const has = (x: number, y: number) =>
+      cells.some((cell) => cell.x === x && cell.y === y);
+    ctx.strokeStyle = look.ghost;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "square";
+    ctx.beginPath();
+    for (const { x, y } of cells) {
+      // Un píxel hacia dentro, para no pisar los bloques vecinos.
+      const open = {
+        left: has(x - 1, y) ? 0 : 1,
+        right: has(x + 1, y) ? 0 : 1,
+        top: has(x, y - 1) ? 0 : 1,
+        bottom: has(x, y + 1) ? 0 : 1,
+      };
+      const left = BOARD_X + x * CELL + open.left;
+      const right = BOARD_X + (x + 1) * CELL - open.right;
+      const top = BOARD_Y + y * CELL + open.top;
+      const bottom = BOARD_Y + (y + 1) * CELL - open.bottom;
+      if (open.left) {
+        ctx.moveTo(left, top);
+        ctx.lineTo(left, bottom);
+      }
+      if (open.right) {
+        ctx.moveTo(right, top);
+        ctx.lineTo(right, bottom);
+      }
+      if (open.top) {
+        ctx.moveTo(left, top);
+        ctx.lineTo(right, top);
+      }
+      if (open.bottom) {
+        ctx.moveTo(left, bottom);
+        ctx.lineTo(right, bottom);
+      }
+    }
+    ctx.stroke();
   }
 
   function drawPowerGhost(
@@ -537,8 +578,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     ghost: Piece,
     power: Power,
   ): void {
-    ctx.globalAlpha = 0.6;
-    ctx.strokeStyle = POWER_INFO[power].color;
+    ctx.strokeStyle = look.tones[power];
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 3]);
     for (const { x, y } of pieceCells(ghost)) {
@@ -554,7 +594,7 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   function drawFreeze(ctx: CanvasRenderingContext2D): void {
     ctx.save();
     ctx.globalAlpha = FREEZE_VEIL_ALPHA;
-    ctx.fillStyle = PALETTE.freeze;
+    ctx.fillStyle = look.tones.freeze;
     ctx.fillRect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
     ctx.globalAlpha = 1;
     ctx.textAlign = "center";
@@ -564,48 +604,66 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       `CONGELADO ${freezeTimer.toFixed(1)}s`,
       BOARD_X + BOARD_W / 2,
       BOARD_Y + 28,
-      PALETTE.freeze,
+      look,
+      "freeze",
     );
     ctx.restore();
   }
 
+  /** Líneas, combo y encadenado, con la alineación de texto que haya puesta. */
+  function drawLinesPanel(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+  ): void {
+    drawStat(ctx, look, "LÍNEAS", String(lines), x, y, 34);
+    const comboText = combo >= 2 ? `×${combo}` : "—";
+    drawStat(ctx, look, "COMBO", comboText, x, y + 80, 34);
+    if (!chainActive) return;
+    ctx.font = "bold 18px monospace";
+    ctx.fillStyle = look.tones.value;
+    ctx.fillText("ENCADENADO", x, y + 162);
+  }
+
   function drawLeftPanel(ctx: CanvasRenderingContext2D): void {
     ctx.textAlign = "right";
-    drawStat(ctx, "LÍNEAS", String(lines), LEFT_X, 44, 34);
-    drawStat(ctx, "COMBO", combo >= 2 ? `×${combo}` : "—", LEFT_X, 124, 34);
-    if (chainActive) {
-      ctx.font = "bold 18px monospace";
-      ctx.fillStyle = PALETTE.value;
-      ctx.fillText("ENCADENADO", LEFT_X, 206);
-    }
+    drawLinesPanel(ctx, LEFT_X, 44);
+    if (display.touch) return;
     ctx.font = "14px monospace";
-    ctx.fillStyle = PALETTE.label;
+    ctx.fillStyle = look.tones.label;
     const soundState = sound.isMuted() ? "NO" : "SÍ";
     ctx.fillText(`SONIDO ${soundState} · M`, LEFT_X, 548);
     ctx.fillText(`SKIN ${skin.name} · K`, LEFT_X, 572);
   }
 
-  /** Texto de "CARGA", en uno o dos renglones para que quepa en el panel. */
-  function chargeText(): [string, string?] {
+  /** Texto de "CARGA", en los renglones que caben en el panel. */
+  function chargeText(): string[] {
     if (current.power) {
-      return [`HABILIDAD ${POWER_INFO[current.power].name}`, "ACTIVA"];
+      const { name } = POWER_INFO[current.power];
+      return display.narrow
+        ? ["HABILIDAD", name, "ACTIVA"]
+        : [`HABILIDAD ${name}`, "ACTIVA"];
     }
-    if (next.power) return [`${POWER_INFO[next.power].name} SIGUIENTE`];
+    if (next.power) {
+      const { name } = POWER_INFO[next.power];
+      return display.narrow ? [name, "SIGUIENTE"] : [`${name} SIGUIENTE`];
+    }
     const left = LINES_PER_POWER - (lines % LINES_PER_POWER);
     return [left === 1 ? "EN 1 LÍNEA" : `EN ${left} LÍNEAS`];
   }
 
-  function drawRightPanel(ctx: CanvasRenderingContext2D): void {
+  /** Pieza siguiente y carga, desde `left`. */
+  function drawNextPanel(ctx: CanvasRenderingContext2D, left: number): void {
     ctx.textAlign = "left";
     ctx.font = "14px monospace";
-    ctx.fillStyle = PALETTE.label;
-    ctx.fillText("SIGUIENTE", RIGHT_X, 44);
+    ctx.fillStyle = look.tones.label;
+    ctx.fillText("SIGUIENTE", left, 44);
 
     const side = NEXT_CELLS * CELL;
-    drawGrid(ctx, RIGHT_X, NEXT_Y, NEXT_CELLS, NEXT_CELLS, skin.grid);
-    ctx.strokeStyle = skin.grid;
+    drawGrid(ctx, left, NEXT_Y, NEXT_CELLS, NEXT_CELLS, look.grid);
+    ctx.strokeStyle = look.grid;
     ctx.lineWidth = 2;
-    ctx.strokeRect(RIGHT_X, NEXT_Y, side, side);
+    ctx.strokeRect(left, NEXT_Y, side, side);
 
     // Encajada en la rejilla y lo más centrada posible.
     const free = NEXT_CELLS - next.shape.length;
@@ -613,20 +671,20 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     ctx.save();
     setGlow(ctx, next.type);
     for (const { x, y } of pieceCells(placed)) {
-      drawBlock(ctx, RIGHT_X + x * CELL, NEXT_Y + y * CELL, next.type);
+      drawBlock(ctx, look, left + x * CELL, NEXT_Y + y * CELL, next.type);
     }
     ctx.restore();
     if (next.power) {
-      drawPowerMark(ctx, placed, next.power, RIGHT_X, NEXT_Y, 1);
+      drawPowerMark(ctx, look, placed, next.power, left, NEXT_Y, 0);
     }
 
-    const [charge, chargeRest] = chargeText();
-    drawStat(ctx, "CARGA", charge, RIGHT_X, 206, 18);
-    if (chargeRest) ctx.fillText(chargeRest, RIGHT_X, 254);
+    const [charge, ...rest] = chargeText();
+    drawStat(ctx, look, "CARGA", charge, left, 206, 18);
+    rest.forEach((text, i) => ctx.fillText(text, left, 254 + i * 24));
   }
 
   function draw(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = PALETTE.background;
+    ctx.fillStyle = look.background;
     ctx.fillRect(0, 0, W, H);
 
     // La sacudida mueve el tablero, no los paneles.
@@ -636,17 +694,22 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     drawBoard(ctx);
     ctx.restore();
 
-    drawLeftPanel(ctx);
-    drawRightPanel(ctx);
+    if (display.narrow) {
+      drawNextPanel(ctx, NARROW_X);
+      drawLinesPanel(ctx, NARROW_X, 330);
+    } else {
+      drawLeftPanel(ctx);
+      drawNextPanel(ctx, RIGHT_X);
+    }
   }
 
   function drawBoard(ctx: CanvasRenderingContext2D): void {
-    drawGrid(ctx, BOARD_X, BOARD_Y, COLS, ROWS, skin.grid);
+    drawGrid(ctx, BOARD_X, BOARD_Y, COLS, ROWS, look.grid);
 
     board.forEach((row, r) =>
       row.forEach((cell, c) => {
         if (cell !== 0) {
-          drawBlock(ctx, BOARD_X + c * CELL, BOARD_Y + r * CELL, cell);
+          drawBlock(ctx, look, BOARD_X + c * CELL, BOARD_Y + r * CELL, cell);
         }
       }),
     );
@@ -657,7 +720,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       ctx.globalAlpha = GHOST_ALPHA;
       const ghost = { ...current, y: landing };
       drawPieceCells(ctx, ghost);
+      ctx.globalAlpha = 1;
       if (current.power) drawPowerGhost(ctx, ghost, current.power);
+      else drawGhostOutline(ctx, ghost);
       ctx.restore();
     }
 
@@ -667,19 +732,24 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     ctx.restore();
     if (current.power) {
       const wave = Math.sin((pulseTimer / PULSE_TIME) * Math.PI * 2);
-      const alpha = 0.75 + 0.25 * wave;
-      drawPowerMark(ctx, current, current.power, BOARD_X, BOARD_Y, alpha);
+      drawPowerMark(ctx, look, current, current.power, BOARD_X, BOARD_Y, wave);
     }
 
-    effects.drawBlocks(ctx);
+    effects.drawBlocks(ctx, look);
     if (freezeTimer > 0) drawFreeze(ctx);
 
     // Por fuera de las celdas, para no tapar los bloques de los bordes.
-    ctx.strokeStyle = PALETTE.border;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(BOARD_X - 1, BOARD_Y - 1, BOARD_W + 2, BOARD_H + 2);
+    const { wall } = look;
+    ctx.strokeStyle = look.border;
+    ctx.lineWidth = wall;
+    ctx.strokeRect(
+      BOARD_X - wall / 2,
+      BOARD_Y - wall / 2,
+      BOARD_W + wall,
+      BOARD_H + wall,
+    );
 
-    effects.drawBanner(ctx);
+    effects.drawBanner(ctx, look);
   }
 
   // ── Fases ─────────────────────────────────────────────────────────────────
@@ -723,6 +793,32 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     emit();
   }
 
+  // ── Skin y modo de color ──────────────────────────────────────────────────
+
+  function updateLook(): void {
+    const system = darkQuery?.matches ? "dark" : "light";
+    look = skin.looks[mode === "auto" ? system : mode];
+    needsRedraw = true; // también en pausa
+  }
+
+  function notifyAppearance(): void {
+    appearance = { skinId: skin.id, mode };
+    updateLook();
+    appearanceListeners.forEach((listener) => listener());
+  }
+
+  function changeSkin(next: Skin): void {
+    skin = next;
+    saveSkin(skin);
+    notifyAppearance();
+  }
+
+  function changeMode(next: ColorModeSetting): void {
+    mode = next;
+    saveMode(mode);
+    notifyAppearance();
+  }
+
   // ── Teclado ───────────────────────────────────────────────────────────────
 
   function onKeydown(event: KeyboardEvent): void {
@@ -741,13 +837,11 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
       return;
     }
     if (code === "KeyK") {
-      changeSkin();
+      changeSkin(nextSkin(skin));
       return;
     }
     if (code === "KeyM") {
-      sound.toggleMuted();
-      // En pausa no se dibuja: se pide una imagen con el cambio.
-      needsRedraw = true;
+      toggleSound();
       return;
     }
     if (phase === "ready") {
@@ -760,9 +854,9 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     }
   }
 
-  function changeSkin(): void {
-    skin = nextSkin(skin);
-    saveSkin(skin);
+  function toggleSound(): void {
+    sound.toggleMuted();
+    // En pausa no se dibuja: se pide una imagen con el cambio.
     needsRedraw = true;
   }
 
@@ -820,12 +914,18 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
 
   // ── Canvas ────────────────────────────────────────────────────────────────
 
+  function setDisplay(next: Display): void {
+    display = next;
+    resizeCanvas();
+  }
+
   function resizeCanvas(): void {
     if (!canvas || !ctx) return;
+    const view = display.narrow ? NARROW_VIEW : { x: 0, y: 0, w: W, h: H };
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    canvas.width = view.w * dpr;
+    canvas.height = view.h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, -view.x * dpr, -view.y * dpr);
     needsRedraw = true;
   }
 
@@ -857,6 +957,10 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     canvas = target;
     resizeCanvas();
 
+    darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    darkQuery.addEventListener("change", updateLook);
+    updateLook();
+
     window.addEventListener("keydown", onKeydown);
     window.addEventListener("keyup", onKeyup);
     // Sin foco no llega el keyup, y la tecla se quedaría pulsada.
@@ -881,6 +985,8 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     window.removeEventListener("blur", releaseKeys);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     unwatchDpr();
+    darkQuery?.removeEventListener("change", updateLook);
+    darkQuery = null;
 
     canvas = null;
     ctx = null;
@@ -901,5 +1007,33 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     if (canvas) rafId = requestAnimationFrame(loop);
   }
 
-  return { attach, detach, pause, resume, end, restart, press, release };
+  return {
+    attach,
+    detach,
+    pause,
+    resume,
+    end,
+    restart,
+    press,
+    release,
+    setDisplay,
+    sound: {
+      isMuted: sound.isMuted,
+      subscribe: sound.onMutedChange,
+      toggle: toggleSound,
+    },
+    appearance: {
+      skins: SKINS,
+      get: () => appearance,
+      subscribe(listener) {
+        appearanceListeners.add(listener);
+        return () => appearanceListeners.delete(listener);
+      },
+      setSkin(id) {
+        const next = SKINS.find((candidate) => candidate.id === id);
+        if (next) changeSkin(next);
+      },
+      setMode: changeMode,
+    },
+  };
 };
