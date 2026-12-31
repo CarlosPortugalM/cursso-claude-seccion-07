@@ -1,6 +1,6 @@
 # SPEC 12 — Rendimiento: fondo quieto en el Reproductor
 
-> **Estado:** Borrador.
+> **Estado:** Aprobado.
 > **Depende de:** SPEC 05, SPEC 10
 > **Fecha:** 2026-12-30
 > **Objetivo:** Parar el fondo animado de la web mientras el Reproductor está abierto, para que los 5 juegos con motor vayan a 60 fps estables en el Mac y en el móvil del usuario.
