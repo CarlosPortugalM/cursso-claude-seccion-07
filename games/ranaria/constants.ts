@@ -180,6 +180,9 @@ export const LANES: readonly Readonly<Lane>[] = [
 ];
 
 // ── Dibujo ──────────────────────────────────────────────────────────────────
+/** Cuerpo de la rana mirando hacia arriba. */
+export const FROG_W = 28;
+export const FROG_H = 24;
 export const VEHICLE_H = 28;
 export const LOG_H = 30;
 export const SHELL_SIZE = 30;

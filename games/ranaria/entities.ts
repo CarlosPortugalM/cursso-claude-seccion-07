@@ -7,18 +7,23 @@ import {
   DIVE_CYCLE,
   DIVE_VISIBLE,
   DIVE_WARNING,
+  FROG_H,
   FROG_HALF,
+  FROG_W,
   GLOW,
   GOAL_ROW,
   H,
+  HOP_TIME,
   LANE_OFFSET,
   LANES,
   LOG_H,
   MAP_H,
   MAP_W,
   MAX_SPEED_FACTOR,
+  MAX_X,
   MEDIAN_ROW,
   MIN_TIME,
+  MIN_X,
   PALETTE,
   RIVER_BOTTOM,
   RIVER_TOP,
@@ -158,6 +163,27 @@ export function snapToColumn(x: number): number {
 export function bayAt(x: number): number | null {
   const index = BAYS.findIndex((center) => Math.abs(x - center) < BAY_HALF);
   return index === -1 ? null : index;
+}
+
+// ── Saltos ──────────────────────────────────────────────────────────────────
+
+/** Salto desde esa posición, o `null` si no se puede saltar hacia ese lado. */
+export function createHop(
+  x: number,
+  row: number,
+  direction: Direction,
+): Hop | null {
+  if (direction === "left" || direction === "right") {
+    const toX = x + (direction === "left" ? -CELL : CELL);
+    if (toX < MIN_X || toX > MAX_X) return null;
+    return { fromX: x, fromRow: row, toX, toRow: row, time: 0 };
+  }
+  const toRow = row + (direction === "up" ? -1 : 1);
+  if (toRow < GOAL_ROW || toRow > START_ROW) return null;
+  // En el río y en las metas la X es continua; en el resto, la de la columna.
+  const keepsX = isRiver(toRow) || toRow === GOAL_ROW;
+  const toX = keepsX ? x : snapToColumn(x);
+  return { fromX: x, fromRow: row, toX, toRow, time: 0 };
 }
 
 // ── Nivel ───────────────────────────────────────────────────────────────────
@@ -345,4 +371,65 @@ export function drawLanes(
       else drawVehicle(ctx, lane, left);
     }
   });
+}
+
+/** Giro del dibujo, que mira hacia arriba. */
+const ANGLES: Readonly<Record<Direction, number>> = {
+  up: 0,
+  right: Math.PI / 2,
+  down: Math.PI,
+  left: -Math.PI / 2,
+};
+
+/** Rana quieta o en pleno salto, con las patas extendidas. */
+export function drawFrog(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  row: number,
+  facing: Direction,
+  hop: Hop | null,
+): void {
+  const progress = hop ? Math.min(1, hop.time / HOP_TIME) : 0;
+  const drawX = hop ? hop.fromX + (hop.toX - hop.fromX) * progress : x;
+  const drawRow = hop
+    ? hop.fromRow + (hop.toRow - hop.fromRow) * progress
+    : row;
+
+  ctx.save();
+  ctx.translate(drawX, (drawRow + 0.5) * CELL);
+  ctx.rotate(ANGLES[facing]);
+
+  ctx.strokeStyle = PALETTE.frog;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  const reach = hop ? 17 : 13;
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    // Delantera y trasera.
+    ctx.moveTo(side * 9, -5);
+    ctx.lineTo(side * 15, -reach);
+    ctx.moveTo(side * 9, 5);
+    ctx.lineTo(side * 15, reach);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = PALETTE.frog;
+  ctx.shadowColor = PALETTE.frog;
+  ctx.shadowBlur = GLOW;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, FROG_W / 2, FROG_H / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = PALETTE.eye;
+    ctx.beginPath();
+    ctx.arc(side * 6, -8, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.pupil;
+    ctx.beginPath();
+    ctx.arc(side * 6, -9, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }

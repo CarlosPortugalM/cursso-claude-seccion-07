@@ -1,13 +1,26 @@
 import type { CreateEngine, Display, EnginePhase, EngineState } from "../types";
-import { H, MAP_X, NARROW_VIEW, PALETTE, START_LIVES, W } from "./constants";
+import {
+  H,
+  MAP_X,
+  HOP_TIME,
+  NARROW_VIEW,
+  PALETTE,
+  START_LIVES,
+  START_ROW,
+  START_X,
+  W,
+} from "./constants";
 import {
   clipToMap,
+  createHop,
+  drawFrog,
   drawLanes,
   drawMap,
   initialOffsets,
   moveLanes,
   speedFactor,
 } from "./entities";
+import type { Direction, Hop } from "./entities";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -24,6 +37,13 @@ const SCROLL_KEYS: readonly string[] = [
   "ArrowUp",
   "ArrowDown",
 ];
+
+const HOP_KEYS: Readonly<Partial<Record<string, Direction>>> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
 
 function isTyping(target: EventTarget | null): boolean {
   return (
@@ -44,6 +64,14 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   let offsets = initialOffsets();
   /** Segundos de juego del ciclo de inmersión de las tortugas. */
   let diveClock = 0;
+  /** Centro de la rana, relativo al mapa. Durante un salto, el del origen. */
+  let x = START_X;
+  let row = START_ROW;
+  /** Dirección del último salto. */
+  let facing: Direction = "up";
+  let hop: Hop | null = null;
+  /** Última pulsación sin ejecutar. */
+  let pending: Direction | null = null;
   let lastEmitted = INITIAL_STATE;
 
   // Canvas
@@ -61,6 +89,15 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     level = 1;
     offsets = initialOffsets();
     diveClock = 0;
+    placeAtStart();
+  }
+
+  function placeAtStart(): void {
+    x = START_X;
+    row = START_ROW;
+    facing = "up";
+    hop = null;
+    pending = null;
   }
 
   function emit(): void {
@@ -83,6 +120,23 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     if (phase !== "playing") return;
     offsets = moveLanes(offsets, dt, speedFactor(level));
     diveClock += dt;
+    updateHop(dt);
+  }
+
+  /** Avanza el salto en curso o empieza el pendiente. */
+  function updateHop(dt: number): void {
+    if (hop) {
+      hop = { ...hop, time: hop.time + dt };
+      if (hop.time < HOP_TIME) return;
+      x = hop.toX;
+      row = hop.toRow;
+      hop = null;
+      return;
+    }
+    if (!pending) return;
+    hop = createHop(x, row, pending);
+    if (hop) facing = pending;
+    pending = null;
   }
 
   // ── Dibujo ────────────────────────────────────────────────────────────────
@@ -96,6 +150,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     clipToMap(ctx);
     drawMap(ctx);
     drawLanes(ctx, offsets, diveClock);
+    drawFrog(ctx, x, row, facing, hop);
     ctx.restore();
   }
 
@@ -110,6 +165,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   function pause(): void {
     if (phase !== "playing") return;
     phase = "paused";
+    pending = null;
     emit();
   }
 
@@ -150,7 +206,12 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
       else resume();
       return;
     }
-    if (phase === "ready" && code === "Space") start();
+    if (phase === "ready") {
+      if (code === "Space") start();
+      return;
+    }
+    const direction = HOP_KEYS[code];
+    if (phase === "playing" && direction) pending = direction;
   }
 
   // Los saltos son de un solo golpe: no hay nada que soltar.
