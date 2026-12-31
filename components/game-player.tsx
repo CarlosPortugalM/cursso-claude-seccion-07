@@ -124,6 +124,14 @@ export function GamePlayer({ game }: { game: Game }) {
     narrow,
   });
 
+  // Para el fondo animado de la web mientras se ve el Reproductor (SPEC 12).
+  // Al salir, `<Activity>` no desmonta la ruta, pero sí limpia este efecto.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-player-open", "");
+    return () => root.removeAttribute("data-player-open");
+  }, []);
+
   // Al girar el dispositivo, los botones cambian de sitio: se pausa para que el
   // jugador recoloque los dedos. Fuera de la partida, `pause()` no hace nada.
   useEffect(() => {

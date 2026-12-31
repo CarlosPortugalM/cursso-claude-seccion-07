@@ -122,6 +122,13 @@
   opacity: 0.35;
 }
 
+/* Fondo quieto con el Reproductor abierto (SPEC 12): animar la rejilla repinta
+   en cada frame. En modo táctil la consola lo tapa entero, así que no se pinta. */
+[data-player-open] .av-bg::before { animation-play-state: paused; }
+@media (pointer: coarse) {
+  [data-player-open] :is(.av-bg, .av-noise) { display: none; }
+}
+
 /* ===== app frame (en la plantilla era #root) ===== */
 .av-app { position: relative; z-index: 2; display: flex; flex-direction: column; min-height: 100vh; }
 .av-main { flex: 1; }
