@@ -3,6 +3,7 @@ import type {
   Appearance,
   ColorModeSetting,
   CreateEngine,
+  Display,
   EnginePhase,
   EngineState,
 } from "../types";
@@ -100,6 +101,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let needsRedraw = false;
+  let display: Display = { touch: false, narrow: false };
 
   // Aspecto
   let darkQuery: MediaQueryList | null = null;
@@ -286,8 +288,10 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ctx.textAlign = "left";
     ctx.font = "13px monospace";
     ctx.fillStyle = look.label;
-    ctx.fillText(`SONIDO ${sound.isMuted() ? "NO" : "SÍ"} · M`, RIGHT_X, 44);
-    ctx.fillText(`SKIN ${skin.name} · K`, RIGHT_X, 66);
+    if (!display.touch) {
+      ctx.fillText(`SONIDO ${sound.isMuted() ? "NO" : "SÍ"} · M`, RIGHT_X, 44);
+      ctx.fillText(`SKIN ${skin.name} · K`, RIGHT_X, 66);
+    }
     // El crédito acompaña a los sprites: las demás skins no los usan.
     if (look.style !== "sprites") return;
     ctx.font = "12px monospace";
@@ -304,7 +308,13 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     ctx.fillText(`NIVEL ${level} COMPLETADO`, W / 2, H / 2 - 10);
     ctx.font = "16px monospace";
     ctx.fillStyle = look.value;
-    ctx.fillText("ESPACIO O CLIC PARA CONTINUAR", W / 2, H / 2 + 26);
+    ctx.fillText(
+      display.touch
+        ? "PULSA SACAR PARA CONTINUAR"
+        : "ESPACIO O CLIC PARA CONTINUAR",
+      W / 2,
+      H / 2 + 26,
+    );
   }
 
   function draw(ctx: CanvasRenderingContext2D): void {
@@ -442,19 +452,25 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     pointerX = null;
   }
 
-  // ── Ratón ─────────────────────────────────────────────────────────────────
+  // ── Puntero ─────────────────────────────────────────────────────────────────
 
-  function onMouseMove(event: MouseEvent): void {
+  // Tocar el canvas no hace nada: en táctil se juega con los botones.
+  function onPointerMove(event: PointerEvent): void {
+    if (event.pointerType === "touch") return;
     if (!canvas || phase !== "playing") return;
     if (stage === "clearing" || stage === "cleared") return;
     const rect = canvas.getBoundingClientRect();
-    pointerX = ((event.clientX - rect.left) * W) / rect.width;
+    const { x, w } = view();
+    pointerX = x + ((event.clientX - rect.left) * w) / rect.width;
   }
 
+  // Un doble clic seleccionaría texto de la página.
   function onMouseDown(event: MouseEvent): void {
-    if (event.button !== 0) return;
-    // Un doble clic seleccionaría texto de la página.
-    event.preventDefault();
+    if (event.button === 0) event.preventDefault();
+  }
+
+  function onPointerDown(event: PointerEvent): void {
+    if (event.pointerType === "touch" || event.button !== 0) return;
     if (phase !== "playing") return;
     act();
     emit();
@@ -466,12 +482,23 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
 
   // ── Canvas ────────────────────────────────────────────────────────────────
 
+  /** Parte del mundo que se ve: entero, o solo el campo en la vista estrecha. */
+  function view(): { x: number; w: number } {
+    return display.narrow ? { x: FIELD_X, w: FIELD_W } : { x: 0, w: W };
+  }
+
+  function setDisplay(next: Display): void {
+    display = next;
+    resizeCanvas();
+  }
+
   function resizeCanvas(): void {
     if (!canvas || !ctx) return;
+    const { x, w } = view();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = W * dpr;
+    canvas.width = w * dpr;
     canvas.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, -x * dpr, 0);
     needsRedraw = true;
   }
 
@@ -512,7 +539,8 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     window.addEventListener("keyup", onKeyup);
     // Sin foco no llega el keyup, y la tecla se quedaría pulsada.
     window.addEventListener("blur", releaseInput);
-    canvas.addEventListener("mousemove", onMouseMove);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("mousedown", onMouseDown);
     document.addEventListener("visibilitychange", onVisibilityChange);
     watchDpr();
@@ -532,7 +560,8 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     window.removeEventListener("keydown", onKeydown);
     window.removeEventListener("keyup", onKeyup);
     window.removeEventListener("blur", releaseInput);
-    canvas.removeEventListener("mousemove", onMouseMove);
+    canvas.removeEventListener("pointermove", onPointerMove);
+    canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("mousedown", onMouseDown);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     unwatchDpr();
@@ -567,6 +596,7 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     restart,
     press,
     release,
+    setDisplay,
     appearance: {
       skins: SKINS,
       get: () => appearance,

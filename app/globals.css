@@ -670,6 +670,7 @@
   margin-bottom: 18px;
   flex-wrap: wrap;
 }
+.hud-stats { display: flex; flex-wrap: wrap; gap: 24px; }
 .hud-stat { display: flex; flex-direction: column; gap: 4px; }
 .hud-stat .l { font-family: var(--mono); font-size: 10px; color: var(--ink-faint); letter-spacing: 0.14em; text-transform: uppercase; }
 .hud-stat .v { font-family: var(--pixel); font-size: 16px; color: var(--cyan); text-shadow: 0 0 6px rgba(0,245,255,0.5); }
@@ -1376,6 +1377,192 @@
 .field-error { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: #ff5f56; text-shadow: 0 0 6px rgba(255,95,86,0.35); }
 .terminal-error { background: #000; border: 1px solid #ff5f56; box-shadow: 0 0 22px rgba(255,95,86,0.25); font-family: var(--mono); overflow: hidden; }
 .term-body .error { margin-top: 12px; color: #ff5f56; text-shadow: 0 0 6px rgba(255,95,86,0.45); font-weight: 700; white-space: pre-wrap; }
+
+/* ===== consola portátil: el Reproductor en modo táctil (SPEC 10) =====
+   Todo depende de media queries, para que la distribución ya sea la buena
+   antes de hidratar. En escritorio estas piezas no existen. */
+.handheld-label, .handheld-brand, .touch-zone { display: none; }
+
+@media (pointer: coarse) {
+  .av-player {
+    --shell: #cdc3a6;
+    --shell-hi: #dfd7bf;
+    --shell-lo: #a89e82;
+    --bezel: #66647a;
+    --print: #2a2c6b;
+    --pill: #77747f;
+    --pt: max(8px, env(safe-area-inset-top));
+    --pr: max(2px, env(safe-area-inset-right));
+    --pb: max(8px, env(safe-area-inset-bottom));
+    --pl: max(2px, env(safe-area-inset-left));
+    --ratio: var(--narrow-ratio, 4 / 3);
+    /* Alto de todo lo que no es pantalla, con la cruceta en su mínimo:
+       datos 52, marco 40, marca 22, cruceta 132, PAUSA 44 y separaciones 24. */
+    --chrome: 314px;
+    --screen-w: min(
+      100vw - var(--pl) - var(--pr) - 12px,
+      (100dvh - var(--pt) - var(--pb) - var(--chrome)) * var(--ratio)
+    );
+
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 70;
+    box-sizing: border-box;
+    height: 100dvh;
+    max-width: none;
+    margin: 0;
+    padding: var(--pt) var(--pr) var(--pb) var(--pl);
+    overflow: hidden;
+    display: grid;
+    grid-template:
+      "stats" 52px
+      "screen" auto
+      "brand" 22px
+      "zone" minmax(0, 1fr)
+      "actions" 44px / minmax(0, 1fr);
+    row-gap: 6px;
+    background: linear-gradient(160deg, var(--shell-hi), var(--shell) 45%, var(--shell-lo));
+    color: var(--print);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Ranuras del altavoz. */
+  .av-player::after {
+    content: "";
+    position: absolute;
+    right: calc(var(--pr) + 8px);
+    bottom: var(--pb);
+    width: 44px;
+    height: 48px;
+    background: repeating-linear-gradient(to right, #6f6853 0 4px, transparent 4px 10px);
+    transform: skewX(-24deg);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+
+  /* El HUD se disuelve: sus dos mitades son celdas de la carcasa. */
+  .player-hud { display: contents; }
+  .player-look, .hud-name, .crt-bottom, .key-hint { display: none; }
+
+  .hud-stats {
+    grid-area: stats;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 14px;
+  }
+  .hud-stat .l { color: var(--print); letter-spacing: 0.04em; }
+  .hud-stat .v,
+  .hud-stat.lives .v,
+  .hud-stat.level .v { color: var(--print); font-size: 14px; text-shadow: none; white-space: nowrap; }
+  .hud-stat.lives .v { color: #8c1650; }
+
+  .hud-actions { grid-area: actions; justify-content: center; align-items: center; gap: 8px; }
+  .hud-actions .btn,
+  .hud-actions .btn:hover {
+    min-width: 76px;
+    height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--pill);
+    color: #fff;
+    font-size: 9px;
+    text-shadow: none;
+    box-shadow: inset 0 2px 2px rgba(255,255,255,0.25), inset 0 -3px 3px rgba(0,0,0,0.3), 0 1px 0 var(--shell-hi);
+  }
+  .hud-actions .btn::before { display: none; }
+  .hud-actions .btn:active { background: var(--print); }
+  .av-player[data-phase="playing"] .hud-actions .btn:not(:first-child) { display: none; }
+
+  .crt,
+  .player-look + .crt {
+    grid-area: screen;
+    container-type: normal;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0 6px 14px;
+    border-radius: 10px 10px 28px 10px;
+    background: var(--bezel);
+    box-shadow: inset 0 2px 3px rgba(0,0,0,0.45), 0 1px 0 var(--shell-hi);
+  }
+  .crt::before { display: none; }
+  .crt-screen {
+    width: var(--screen-w);
+    aspect-ratio: var(--ratio);
+    margin-inline: auto;
+    border-radius: 3px;
+    box-shadow: 0 0 0 2px #2b2a36;
+  }
+
+  /* Piloto, nombre del juego y las dos rayas a cada lado. */
+  .handheld-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 26px;
+    font-family: var(--pixel);
+    font-size: 8px;
+    color: #e4e2ee;
+    white-space: nowrap;
+  }
+  .handheld-label::before,
+  .handheld-label::after {
+    content: "";
+    flex: 1;
+    height: 6px;
+    border-block: 2px solid;
+    border-block-color: #a32a63 #34368a;
+  }
+  .handheld-label span { display: inline-flex; align-items: center; gap: 8px; }
+  .handheld-label span::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4a1624;
+  }
+  .av-player[data-phase="playing"] .handheld-label span::before { background: #ff2d4f; box-shadow: 0 0 6px #ff2d4f; }
+
+  .handheld-brand {
+    grid-area: brand;
+    display: block;
+    align-self: center;
+    padding-left: 14px;
+    font-family: var(--pixel);
+    font-size: 12px;
+    font-style: italic;
+  }
+  .touch-zone { grid-area: zone; display: block; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .av-player {
+    --pr: max(8px, env(safe-area-inset-right));
+    --pl: max(8px, env(safe-area-inset-left));
+    --ratio: 4 / 3;
+    /* Marco: 26 arriba y 12 abajo. Columnas: 136 cada una, más separaciones. */
+    --chrome: 38px;
+    --screen-w: min(
+      100vw - var(--pl) - var(--pr) - 312px,
+      (100dvh - var(--pt) - var(--pb) - var(--chrome)) * var(--ratio)
+    );
+    grid-template:
+      "stats screen actions" auto
+      "left screen right" minmax(0, 1fr) / 136px minmax(0, 1fr) 136px;
+    gap: 0 8px;
+  }
+  .av-player::after, .handheld-brand, .touch-zone { display: none; }
+  .hud-stats { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 8px; padding: 4px; }
+  .hud-actions { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 4px; }
+  .crt, .player-look + .crt { align-self: center; padding: 0 12px 12px; border-bottom-right-radius: 32px; }
+}
 }
 
 @media (prefers-reduced-motion: reduce) {

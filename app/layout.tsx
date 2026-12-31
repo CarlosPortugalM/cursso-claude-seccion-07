@@ -1,5 +1,9 @@
-import type { Metadata } from "next";
-import { Courier_Prime, JetBrains_Mono, Press_Start_2P } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import {
+  Courier_Prime,
+  JetBrains_Mono,
+  Press_Start_2P,
+} from "next/font/google";
 import { Footer } from "@/components/footer";
 import { Nav } from "@/components/nav";
 import "./globals.css";
@@ -24,8 +28,12 @@ const courierPrime = Courier_Prime({
 
 export const metadata: Metadata = {
   title: "Arcade Vault",
-  description: "Juega clásicos arcade online y compite por la mayor puntuación.",
+  description:
+    "Juega clásicos arcade online y compite por la mayor puntuación.",
 };
+
+// `cover` da valor a `env(safe-area-inset-*)` en móviles con muesca.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

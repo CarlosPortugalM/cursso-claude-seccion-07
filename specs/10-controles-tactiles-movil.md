@@ -35,9 +35,9 @@ Si no se cumplen, la implementación se detiene en el paso 1.
 
 - Botones táctiles en ROCAS, CAÍDA, BLOQUE BUSTER y SERPENTINA.
 - Métodos `press` y `release` en `GameEngine`.
-- Modo inmersivo del Reproductor en pantallas táctiles, en vertical y en horizontal.
+- Modo inmersivo del Reproductor en pantallas táctiles, en vertical y en horizontal, con aspecto de consola portátil clásica.
 - Panel de inicio y de pausa con aspecto, sonido, FIN y SALIR.
-- Vista estrecha de 480×600 en vertical para CAÍDA y BLOQUE BUSTER.
+- Vista estrecha en vertical para CAÍDA y BLOQUE BUSTER, recortada a su campo de juego.
 - Vibración corta al pulsar, donde el navegador la ofrezca.
 - Pausa automática al girar el dispositivo.
 - Modal de fin de partida usable con el teclado del móvil abierto.
@@ -72,22 +72,26 @@ Si no se cumplen, la implementación se detiene en el paso 1.
 El Reproductor cubre toda la ventana con `position: fixed`, por encima de la Nav y del pie.
 
 - Mide `100dvh` de alto y respeta las zonas seguras (`env(safe-area-inset-*)`).
-- El marco CRT se reduce a 6 px y desaparece su pie ("SEÑAL OK").
-- El HUD muestra puntuación, vidas (si el juego las tiene), nivel y el botón PAUSA. El nombre del jugador no aparece.
+- Tiene el aspecto de una consola portátil clásica: carcasa beige, marco gris con la esquina inferior derecha muy redondeada, cruceta negra, botones redondos magenta en diagonal, PAUSA en forma de píldora y ranuras de altavoz. La marca es "ARCADE VAULT": no aparecen nombres ni logotipos de la consola original.
+- El marco gris sustituye al marco CRT y a su pie ("SEÑAL OK"). Arriba lleva el nombre del juego y un piloto, encendido durante la partida y apagado en el resto de fases.
+- El aspecto es el mismo en modo oscuro y claro. Las skins solo cambian el canvas.
+- Los datos de la partida son puntuación, vidas (si el juego las tiene) y nivel. El nombre del jugador no aparece.
 - La página no se desplaza ni hace zoom al tocar el canvas o los botones. Mantener pulsado no selecciona texto ni abre menús.
 - El zoom con dos dedos sigue disponible en las demás pantallas.
 
 **Vertical**, de arriba abajo:
 
-1. HUD en una línea, de 52 px.
-2. Pantalla de juego, a todo el ancho disponible y con 8 px de margen. Si no cabe en alto, se reduce sin deformarse.
-3. Zona de controles, pegada al borde inferior.
+1. Datos de la partida en una línea, de 52 px.
+2. Pantalla de juego dentro del marco gris, con 8 px a cada lado entre margen y marco. Si no cabe en alto, se reduce sin deformarse.
+3. Marca "ARCADE VAULT".
+4. Zona de controles, con la cruceta a la izquierda y los botones redondos a la derecha.
+5. PAUSA, centrada, y las ranuras de altavoz en la esquina.
 
 **Horizontal**, en tres columnas:
 
-1. Columna izquierda de 136 px: puntuación, vidas y nivel arriba, y botones de la zona izquierda abajo.
-2. Pantalla de juego centrada, con el mayor tamaño 4:3 que quepa.
-3. Columna derecha de 136 px: PAUSA arriba y botones de la zona derecha abajo.
+1. Columna izquierda de 136 px: puntuación, vidas y nivel arriba, y la cruceta abajo.
+2. Pantalla de juego centrada dentro del marco gris, con el mayor tamaño 4:3 que quepa.
+3. Columna derecha de 136 px: PAUSA arriba y botones redondos abajo.
 
 ### Panel de inicio y de pausa
 
@@ -111,15 +115,16 @@ En `ready` y en `paused`, el panel sustituye a los botones de juego. En vertical
 
 ### Botones de cada juego
 
-| Juego         | Zona izquierda             | Zona derecha                                     |
-| ------------- | -------------------------- | ------------------------------------------------ |
-| ROCAS         | `◀` y `▶` giran            | `▲` propulsa y DISPARAR dispara                  |
-| CAÍDA         | `◀` y `▶` mueven, `▼` baja | GIRAR gira a la derecha y SOLTAR suelta la pieza |
-| BLOQUE BUSTER | `◀` y `▶` mueven la paleta | SACAR saca la pelota o pasa al nivel siguiente   |
-| SERPENTINA    | —                          | Cruceta `▲` `◀` `▶` `▼`                          |
+| Juego         | Cruceta (izquierda)        | Botón inferior (derecha) | Botón superior (derecha)                       |
+| ------------- | -------------------------- | ------------------------ | ---------------------------------------------- |
+| ROCAS         | `◀` y `▶` giran            | PROPULSAR                | DISPARAR                                       |
+| CAÍDA         | `◀` y `▶` mueven, `▼` baja | GIRAR, a la derecha      | SOLTAR                                         |
+| BLOQUE BUSTER | `◀` y `▶` mueven la paleta | —                        | SACAR saca la pelota o pasa al nivel siguiente |
+| SERPENTINA    | `▲` `◀` `▶` `▼` giran      | —                        | —                                              |
 
-- En vertical, las dos zonas van una junto a otra. La cruceta de SERPENTINA se centra.
-- Los botones miden 64 px de lado como máximo y 44 px como mínimo, con 8 px de separación.
+- La cruceta es siempre una cruz completa, con los brazos unidos. Los brazos sin uso son decorativos: no tienen flecha ni responden.
+- Cada botón redondo lleva su acción escrita debajo.
+- Los botones y los brazos miden 64 px de lado como máximo y 44 px como mínimo. Los botones redondos se separan 8 px como mínimo.
 - Mantener un botón equivale a mantener su tecla: CAÍDA repite el movimiento con sus tiempos actuales, y DISPARAR, GIRAR y SOLTAR no se repiten.
 - Se pueden pulsar varios a la vez, por ejemplo girar, propulsar y disparar en ROCAS.
 - Cada botón captura el dedo que lo pulsa. Se suelta con `pointerup`, `pointercancel` o `lostpointercapture`, y también cuando el botón desaparece.
@@ -133,17 +138,22 @@ En `ready` y en `paused`, el panel sustituye a los botones de juego. En vertical
 
 ### Vista estrecha
 
-En modo táctil y vertical, CAÍDA y BLOQUE BUSTER muestran solo la franja de X = 160 a X = 640 del mundo de 800×600. La pantalla de juego pasa de 4:3 a 4:5.
+En modo táctil y vertical, CAÍDA y BLOQUE BUSTER muestran solo una parte del mundo de 800×600, para que el juego llene la pantalla. La pantalla de juego toma la proporción de esa zona:
+
+| Juego         | Zona visible                  | Tamaño  |
+| ------------- | ----------------------------- | ------- |
+| BLOQUE BUSTER | X de 160 a 640, Y de 0 a 600  | 480×600 |
+| CAÍDA         | X de 168 a 632, Y de 16 a 584 | 464×568 |
 
 - El mundo lógico sigue siendo de 800×600. No cambian posiciones, colisiones, velocidades ni puntos.
-- El buffer mide 480×600 por la densidad, y el dibujo se traslada 160 px a la izquierda.
+- El buffer mide lo que la zona visible por la densidad, y el dibujo se traslada a su esquina.
 - ROCAS y SERPENTINA usan todo el mundo y se quedan en 4:3.
 
-**BLOQUE BUSTER.** La franja coincide con su campo. Los laterales, con los bloques restantes y los créditos, no se ven.
+**BLOQUE BUSTER.** La zona visible coincide con su campo. Los laterales, con los bloques restantes y los créditos, no se ven.
 
 - El crédito "SPRITES: PETRAHEIM" pasa al panel de inicio y de pausa mientras la vista estrecha esté activa y la skin use los sprites.
 
-**CAÍDA.** Quedan 100 px a cada lado del tablero. Los paneles se recolocan:
+**CAÍDA.** El tablero ocupa todo el alto y quedan 92 px a cada lado. Los paneles se recolocan:
 
 | Elemento       | Posición                       | Texto                                                                       |
 | -------------- | ------------------------------ | --------------------------------------------------------------------------- |
@@ -152,7 +162,7 @@ En modo táctil y vertical, CAÍDA y BLOQUE BUSTER muestran solo la franja de X 
 | SIGUIENTE      | Derecha, desde X = 550         | Rejilla de 4×4 con celdas de 20 px                                          |
 | CARGA          | Derecha, desde X = 550         | 14 px y un renglón por palabra o grupo: `HABILIDAD` / `CONGELAR` / `ACTIVA` |
 
-Ningún texto pisa el tablero ni sale de la franja.
+Ningún texto pisa el tablero ni sale de la zona visible.
 
 ### Textos del canvas en modo táctil
 
@@ -161,7 +171,7 @@ Ningún texto pisa el tablero ni sale de la franja.
 
 ### Toques sobre el canvas
 
-Tocar el canvas no hace nada. BLOQUE BUSTER escucha hoy `mousemove` y `mousedown`, que el navegador también genera al tocar. Pasa a usar `pointermove` y `pointerdown`, e ignora los eventos con `pointerType` igual a `touch`. El ratón funciona como antes. En la vista estrecha, la X del puntero se convierte con el ancho y el desplazamiento de la franja.
+Tocar el canvas no hace nada. BLOQUE BUSTER escucha hoy `mousemove` y `mousedown`, que el navegador también genera al tocar. Pasa a usar `pointermove` y `pointerdown`, e ignora los eventos con `pointerType` igual a `touch`. El ratón funciona como antes. En la vista estrecha, la X del puntero se convierte con el ancho y el desplazamiento de la zona visible.
 
 ### Modal de fin de partida
 
@@ -200,8 +210,8 @@ export type TouchMeta = {
   buttons: readonly TouchButton[];
   /** Fila `◀ texto ▶` del panel de inicio. Envía ArrowLeft y ArrowRight. */
   readyOption?: string;
-  /** El motor sabe dibujar la franja central de 480×600. */
-  narrow?: boolean;
+  /** Tamaño de la zona visible en vertical, si el motor sabe recortarla. */
+  narrow?: { w: number; h: number };
 };
 
 export type SoundControl = {
@@ -267,7 +277,7 @@ Las pruebas se hacen con las variables públicas de Supabase vacías, para que n
 5. Crear `touch-controls.tsx` y conectarlo a `press` y `release`. Verificación: en ROCAS se puede girar, propulsar y disparar a la vez.
 6. Añadir `SoundControl` a CAÍDA y BLOQUE BUSTER, y crear `touch-panel.tsx`. Verificación: los 4 juegos se empiezan, pausan, reanudan y terminan solo con toques.
 7. Añadir `setDisplay` a los 4 motores, con los textos del modo táctil, y pasar BLOQUE BUSTER a eventos de puntero. Verificación: ningún texto del canvas menciona teclas en modo táctil, y el ratón funciona en escritorio.
-8. Añadir la vista estrecha a BLOQUE BUSTER, con su crédito en el panel, y después a CAÍDA. Verificación: en vertical, los dos se ven en 4:5 sin textos cortados.
+8. Añadir la vista estrecha a BLOQUE BUSTER, con su crédito en el panel, y después a CAÍDA. Verificación: en vertical, los dos llenan la pantalla de juego sin textos cortados.
 9. Pausar al girar el dispositivo. Verificación: la partida sigue en el mismo punto tras girar y reanudar.
 10. Ajustar el modal de fin de partida. Verificación: se puede escribir y guardar a 360×740 y a 844×390.
 11. Corregir el resto de pantallas: desbordes, alturas, campos, `hover` y zonas seguras. Verificación: los criterios de "Resto de pantallas" se cumplen.
@@ -298,7 +308,7 @@ Reproductor:
 - [ ] Durante la partida no se ven FIN, SALIR ni el selector de aspecto. En pausa se ven los tres.
 - [ ] Skin, modo de color y sonido se cambian desde el panel, y el canvas en pausa muestra la skin nueva sin reanudar.
 - [ ] Ningún texto visible menciona teclas, ratón ni clic en modo táctil.
-- [ ] En vertical, a 360×740, el campo de BLOQUE BUSTER mide al menos 320 px de ancho y el tablero de CAÍDA, al menos 185 px.
+- [ ] En vertical, a 360×740, el campo de BLOQUE BUSTER mide al menos 320 px de ancho y el tablero de CAÍDA, al menos 200 px.
 - [ ] En vertical, CAÍDA muestra líneas, combo, pieza siguiente y carga, sin textos cortados ni encima del tablero, también con `HABILIDAD CONGELAR ACTIVA`.
 - [ ] Con la skin de sprites, el crédito de BLOQUE BUSTER se lee en el panel en vertical.
 - [ ] Girar el dispositivo durante la partida la deja en "EN PAUSA", con la misma puntuación, vidas y nivel.
@@ -347,6 +357,16 @@ Elegidas por el usuario:
 - **Sí:** vista estrecha en CAÍDA y BLOQUE BUSTER.
 - **Sí:** completar antes las skins de CAÍDA. Así usa el selector común, a cambio de bloquear la implementación hasta entonces.
 - **Sí:** `press` y `release` en el contrato. **No:** simular eventos de teclado, que dependen de listeners globales y del foco.
+
+Añadidas durante la implementación, el 2026-12-30:
+
+- **Sí:** aspecto de consola portátil clásica en modo táctil. Es una referencia que el jugador reconoce y coloca los controles donde los espera.
+- **Sí:** cruceta de brazos unidos. Con 8 px de separación medía 148 px y no cabía en la columna de 136 px en horizontal.
+- **Sí:** PROPULSAR en un botón redondo. En la cruceta no se podría girar y propulsar a la vez con dedos distintos.
+- **No:** nombres ni logotipos de la consola original.
+- **Sí:** marco de 8 px por lado en vertical, y CAÍDA sin los márgenes de arriba y abajo. El usuario pidió aprovechar más la pantalla.
+- **No:** ROCAS y SERPENTINA más altas en vertical. Cambiaría el campo de juego y el ranking no sería comparable.
+- **Sí:** adelantar al paso 4 la vista estrecha de BLOQUE BUSTER, con su `setDisplay` y sus eventos de puntero. La de CAÍDA espera a sus skins.
 
 Propuestas al redactar, para confirmar en la revisión:
 

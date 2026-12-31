@@ -7,6 +7,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
 } from "react";
 import { saveScore } from "@/app/games/actions";
@@ -16,6 +17,7 @@ import {
   isValidPlayerName,
   normalizePlayerName,
 } from "@/lib/scores";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useUser } from "@/lib/user";
 import { getEngineMeta } from "@/games/registry";
 import { AppearancePicker } from "@/components/appearance-picker";
@@ -88,6 +90,15 @@ export function GamePlayer({ game }: { game: Game }) {
 
   const engine = useGameEngine(game.id, canvasRef, engineCallbacks);
 
+  const touch = useMediaQuery("(pointer: coarse)");
+  const portrait = useMediaQuery("(orientation: portrait)");
+  const narrowView = engineMeta?.touch.narrow;
+  const narrow = touch && portrait && narrowView !== undefined;
+
+  useEffect(() => {
+    engine?.setDisplay?.({ touch, narrow });
+  }, [engine, touch, narrow]);
+
   // Simulación de SPEC 01 para los juegos sin motor registrado.
   useEffect(() => {
     if (hasRealEngine || over || paused) return;
@@ -136,6 +147,8 @@ export function GamePlayer({ game }: { game: Game }) {
   const displayLives = hasRealEngine ? engineState.lives : run.lives;
   const displayLevel = hasRealEngine ? engineState.level : run.level;
   const isPaused = hasRealEngine ? engineState.phase === "paused" : paused;
+  const simulatedPhase = over ? "over" : paused ? "paused" : "playing";
+  const phase = hasRealEngine ? engineState.phase : simulatedPhase;
   const modalScore = hasRealEngine ? finalScore : run.score;
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
@@ -187,10 +200,20 @@ export function GamePlayer({ game }: { game: Game }) {
   };
 
   return (
-    <div className="av-player fade-in">
+    <div
+      className="av-player fade-in"
+      data-phase={phase}
+      style={
+        // La usa el CSS del modo táctil en vertical, ya antes de hidratar.
+        narrowView &&
+        ({
+          "--narrow-ratio": `${narrowView.w} / ${narrowView.h}`,
+        } as CSSProperties)
+      }
+    >
       <div className="player-hud">
-        <div className="flex flex-wrap gap-6">
-          <div className="hud-stat">
+        <div className="hud-stats">
+          <div className="hud-stat hud-name">
             <div className="l">Jugador</div>
             <div className="v" style={{ color: "var(--ink)" }}>
               {hudName}
@@ -247,6 +270,9 @@ export function GamePlayer({ game }: { game: Game }) {
       )}
 
       <div className="crt">
+        <div className="handheld-label" aria-hidden="true">
+          <span>{game.title}</span>
+        </div>
         <div className="crt-screen">
           {hasRealEngine ? (
             <canvas
@@ -267,10 +293,10 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="crt-content z-5 bg-black/60">
               <div>
                 <div className="pixel neon-cyan text-[26px]">{game.title}</div>
-                <div className="mono mt-3 text-[11px] tracking-[0.16em] text-ink-dim">
+                <div className="key-hint mono mt-3 text-[11px] tracking-[0.16em] text-ink-dim">
                   {engineMeta.controls}
                 </div>
-                <div className="pixel neon-yellow mt-4 text-[12px]">
+                <div className="key-hint pixel neon-yellow mt-4 text-[12px]">
                   PULSA ESPACIO PARA EMPEZAR
                 </div>
               </div>
@@ -280,7 +306,7 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="crt-content z-5 bg-black/60">
               <div>
                 <div className="pixel neon-yellow text-[22px]">EN PAUSA</div>
-                <div className="mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
+                <div className="key-hint mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
                   PULSA REANUDAR O P PARA CONTINUAR
                 </div>
               </div>
@@ -290,7 +316,7 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="crt-content z-5 bg-black/60">
               <div>
                 <div className="pixel neon-yellow text-[22px]">EN PAUSA</div>
-                <div className="mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
+                <div className="key-hint mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
                   PULSA REANUDAR PARA CONTINUAR
                 </div>
               </div>
@@ -303,6 +329,12 @@ export function GamePlayer({ game }: { game: Game }) {
           <span>CARGA · 1MB</span>
         </div>
       </div>
+
+      {/* Solo se ven en modo táctil: ver "consola portátil" en globals.css. */}
+      <div className="handheld-brand" aria-hidden="true">
+        ARCADE VAULT
+      </div>
+      <div className="touch-zone" />
 
       {over && (
         <div className="modal-bd">
