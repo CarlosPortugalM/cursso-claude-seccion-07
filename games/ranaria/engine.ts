@@ -1,17 +1,26 @@
+import { MAX_SCORE } from "@/lib/scores";
 import type { CreateEngine, Display, EnginePhase, EngineState } from "../types";
 import {
+  ARRIVED_TIME,
+  BAY_POINTS,
+  BAYS,
   DEAD_TIME,
+  GOAL_ROW,
   H,
   MAP_X,
   HOP_TIME,
   NARROW_VIEW,
   PALETTE,
+  ROUND_POINTS,
+  ROW_POINTS,
+  SECOND_POINTS,
   START_LIVES,
   START_ROW,
   START_X,
   W,
 } from "./constants";
 import {
+  bayAt,
   clipToMap,
   createHop,
   crossingTime,
@@ -72,6 +81,10 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   /** Centro de la rana, relativo al mapa. Durante un salto, el del origen. */
   let x = START_X;
   let row = START_ROW;
+  /** Fila más alta de esta travesía. Solo puntúa superarla. */
+  let bestRow = START_ROW;
+  /** Bocas ocupadas en esta ronda, en el orden de `BAYS`. */
+  let filled: readonly boolean[] = BAYS.map(() => false);
   /** Dirección del último salto. */
   let facing: Direction = "up";
   let hop: Hop | null = null;
@@ -100,12 +113,14 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     level = 1;
     offsets = initialOffsets();
     diveClock = 0;
+    filled = BAYS.map(() => false);
     placeAtStart();
   }
 
   function placeAtStart(): void {
     x = START_X;
     row = START_ROW;
+    bestRow = START_ROW;
     facing = "up";
     hop = null;
     pending = null;
@@ -141,15 +156,54 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     diveClock += dt;
     drag(dt, factor);
     updateHop(dt);
+    if (row === GOAL_ROW) {
+      reachGoal();
+      return;
+    }
     timeLeft = Math.max(0, timeLeft - dt);
     // En pleno salto no se comprueba nada: se resuelve al caer.
     if (hop) return;
+    scoreAdvance();
     if (timeLeft === 0 || isDeadly(row, x, offsets, diveClock)) loseLife();
+    else emit();
   }
 
   function updateWait({ kind, timeLeft }: Wait, dt: number): void {
     wait = { kind, timeLeft: timeLeft - dt };
-    if (wait.timeLeft <= 0) placeAtStart();
+    if (wait.timeLeft > 0) return;
+    if (kind === "arrived" && filled.every(Boolean)) {
+      filled = BAYS.map(() => false);
+      level++;
+    }
+    placeAtStart(); // con el tiempo del nivel nuevo
+    emit();
+  }
+
+  function addScore(points: number): void {
+    score = Math.min(MAX_SCORE, score + points);
+  }
+
+  /** Puntúa la fila si es la más alta de la travesía. */
+  function scoreAdvance(): void {
+    if (row >= bestRow) return;
+    addScore(ROW_POINTS * (bestRow - row));
+    bestRow = row;
+  }
+
+  /** La rana ha caído en la fila 0: ocupa una boca libre o pierde una vida. */
+  function reachGoal(): void {
+    const bay = bayAt(x);
+    if (bay === null || filled[bay]) {
+      loseLife();
+      return;
+    }
+    scoreAdvance();
+    addScore(BAY_POINTS + SECOND_POINTS * Math.ceil(timeLeft));
+    filled = filled.map((value, i) => value || i === bay);
+    if (filled.every(Boolean)) addScore(ROUND_POINTS);
+    pending = null;
+    wait = { kind: "arrived", timeLeft: ARRIVED_TIME };
+    emit();
   }
 
   /** El río mueve a la rana, salvo en un salto vertical, que conserva la X. */
@@ -198,9 +252,10 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     ctx.save();
     ctx.translate(MAP_X, 0);
     clipToMap(ctx);
-    drawMap(ctx);
+    drawMap(ctx, filled);
     drawLanes(ctx, offsets, diveClock);
-    drawFrog(ctx, x, row, facing, hop, dead);
+    // Al llegar, la rana ya se ve dentro de su boca.
+    if (wait?.kind !== "arrived") drawFrog(ctx, x, row, facing, hop, dead);
     ctx.restore();
 
     drawTimeBar(ctx, timeLeft / crossingTime(level));

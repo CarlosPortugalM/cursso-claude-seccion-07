@@ -252,8 +252,11 @@ function drawLily(ctx: CanvasRenderingContext2D, x: number): void {
   ctx.stroke();
 }
 
-/** Todo lo que no se mueve: orilla, bocas, río, filas seguras y autopista. */
-export function drawMap(ctx: CanvasRenderingContext2D): void {
+/** Todo lo que no se mueve, con una rana en cada boca ocupada: orilla, bocas, río, filas seguras y autopista. */
+export function drawMap(
+  ctx: CanvasRenderingContext2D,
+  filled: readonly boolean[],
+): void {
   ctx.fillStyle = PALETTE.background;
   ctx.fillRect(0, 0, MAP_W, H);
 
@@ -262,11 +265,12 @@ export function drawMap(ctx: CanvasRenderingContext2D): void {
   fillRows(ctx, MEDIAN_ROW, MEDIAN_ROW, PALETTE.safe);
   fillRows(ctx, START_ROW, START_ROW, PALETTE.safe);
 
-  for (const x of BAYS) {
+  BAYS.forEach((x, i) => {
     ctx.fillStyle = PALETTE.water;
     ctx.fillRect(x - BAY_HALF, GOAL_ROW * CELL, BAY_HALF * 2, CELL);
-    drawLily(ctx, x);
-  }
+    if (filled[i]) drawFrog(ctx, x, GOAL_ROW, "up", null, false);
+    else drawLily(ctx, x);
+  });
 
   // Líneas discontinuas entre los carriles de la autopista.
   ctx.save();
