@@ -101,6 +101,19 @@ export function GamePlayer({ game }: { game: Game }) {
     engine?.setDisplay({ touch, narrow });
   }, [engine, touch, narrow]);
 
+  // Al girar el dispositivo, los botones cambian de sitio: se pausa para que el
+  // jugador recoloque los dedos. Fuera de la partida, `pause()` no hace nada.
+  useEffect(() => {
+    if (!touch) return;
+    const orientation = window.matchMedia("(orientation: portrait)");
+    const onTurn = () => {
+      if (hasRealEngine) engine?.pause();
+      else setPaused(true);
+    };
+    orientation.addEventListener("change", onTurn);
+    return () => orientation.removeEventListener("change", onTurn);
+  }, [touch, engine, hasRealEngine]);
+
   // Simulación de SPEC 01 para los juegos sin motor registrado.
   useEffect(() => {
     if (hasRealEngine || over || paused) return;
