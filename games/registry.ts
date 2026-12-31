@@ -12,8 +12,9 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
   rocas: {
     load: () => import("./rocas/engine").then((m) => m.createRocasEngine),
     meta: {
-      controls: "← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR",
+      controls: "← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR · K SKIN",
       lives: 3,
+      skins: true,
     },
   },
   caida: {
@@ -28,16 +29,19 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
     load: () =>
       import("./bloque-buster/engine").then((m) => m.createBloqueBusterEngine),
     meta: {
-      controls: "← → O RATÓN MOVER · ESPACIO O CLIC SACAR · M SONIDO",
+      controls: "← → O RATÓN MOVER · ESPACIO O CLIC SACAR · M SONIDO · K SKIN",
       lives: 3,
+      skins: true,
     },
   },
   serpentina: {
     load: () =>
       import("./serpentina/engine").then((m) => m.createSerpentinaEngine),
     meta: {
-      controls: "FLECHAS O WASD GIRAR · ANTES DE EMPEZAR, ← → CAMBIAN LA FRUTA",
+      controls:
+        "FLECHAS O WASD GIRAR · ANTES DE EMPEZAR, ← → CAMBIAN LA FRUTA · K SKIN",
       lives: 3,
+      skins: true,
     },
   },
 };

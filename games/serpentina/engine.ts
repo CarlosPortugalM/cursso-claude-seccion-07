@@ -1,8 +1,13 @@
 import { MAX_SCORE } from "@/lib/scores";
-import type { CreateEngine, EnginePhase, EngineState } from "../types";
+import type {
+  Appearance,
+  ColorModeSetting,
+  CreateEngine,
+  EnginePhase,
+  EngineState,
+} from "../types";
 import {
   BITE_TIME,
-  BODY_ALPHA,
   BONUS_BLINK_STEP,
   BONUS_BLINK_TIME,
   BONUS_FRAME,
@@ -15,12 +20,11 @@ import {
   EYE_SIZE,
   FRUIT_POINTS,
   FRUITS_PER_BONUS,
-  GLOW,
   H,
   MAX_LENGTH,
-  PALETTE,
   RESPAWN_TIME,
   ROWS,
+  SEGMENT_LINE,
   SEGMENT_SIZE,
   SELECTOR,
   START_LIVES,
@@ -40,6 +44,15 @@ import {
   STEPS,
 } from "./entities";
 import type { BonusFruit, Cell, Direction, Fruit } from "./entities";
+import {
+  loadMode,
+  loadSkin,
+  nextSkin,
+  saveMode,
+  saveSkin,
+  SKINS,
+} from "./skins";
+import type { Look, Skin } from "./skins";
 import { createSprites, FRUIT_STYLES } from "./sprites";
 
 const INITIAL_STATE: EngineState = {
@@ -94,7 +107,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   let turns: readonly Direction[] = [];
   /** Segundos acumulados desde el último avance. */
   let elapsed = 0;
-  /** Desde la mordida hasta que reaparece, la serpiente se ve magenta. */
+  /** Desde la mordida hasta que reaparece, la serpiente se ve hueca y en otro color. */
   let bitten = false;
   /** Segundos que faltan para reaparecer o para volver a avanzar. */
   let wait = 0;
@@ -109,10 +122,18 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   /** Índice en `FRUIT_STYLES`. Se conserva al reiniciar la partida. */
   let styleIndex = 0;
 
+  // Aspecto
+  let skin = loadSkin();
+  let mode = loadMode();
+  let look: Look = skin.looks.dark; // `attach` lo ajusta al modo elegido
+  let appearance: Appearance = { skinId: skin.id, mode };
+  const appearanceListeners = new Set<() => void>();
+
   // Canvas
   let canvas: HTMLCanvasElement | null = null;
   let ctx: CanvasRenderingContext2D | null = null;
   let dprQuery: MediaQueryList | null = null;
+  let darkQuery: MediaQueryList | null = null;
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let needsRedraw = false;
@@ -282,20 +303,46 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   // ── Dibujo ────────────────────────────────────────────────────────────────
 
   function drawGrid(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = PALETTE.grid;
-    for (let col = 1; col < COLS; col++) ctx.fillRect(col * CELL, 0, 1, H);
-    for (let row = 1; row < ROWS; row++) ctx.fillRect(0, row * CELL, W, 1);
+    const { style, color } = look.grid;
+    ctx.fillStyle = color;
+    if (style === "lines") {
+      for (let col = 1; col < COLS; col++) ctx.fillRect(col * CELL, 0, 1, H);
+      for (let row = 1; row < ROWS; row++) ctx.fillRect(0, row * CELL, W, 1);
+      return;
+    }
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        if (style === "cells") drawSegment(ctx, { col, row });
+        else if ((col + row) % 2 === 1) {
+          ctx.fillRect(col * CELL, row * CELL, CELL, CELL);
+        }
+      }
+    }
+  }
+
+  /** Límite del tablero, discontinuo porque se puede atravesar. */
+  function drawBorder(ctx: CanvasRenderingContext2D): void {
+    const dash = CELL / 2;
+    ctx.fillStyle = look.border;
+    for (let x = dash / 2; x < W; x += CELL) {
+      ctx.fillRect(x, 0, dash, 2);
+      ctx.fillRect(x, H - 2, dash, 2);
+    }
+    for (let y = dash / 2; y < H; y += CELL) {
+      ctx.fillRect(0, y, 2, dash);
+      ctx.fillRect(W - 2, y, 2, dash);
+    }
   }
 
   function drawFruit(
     ctx: CanvasRenderingContext2D,
     { col, row, sprite }: Fruit,
-    fallback: string,
+    outline: string,
   ): void {
     const x = (col + 0.5) * CELL;
     const y = (row + 0.5) * CELL;
     const { id } = FRUIT_STYLES[styleIndex];
-    sprites.drawFruit(ctx, id, sprite, x, y, fallback);
+    sprites.drawFruit(ctx, id, sprite, x, y, look, outline);
   }
 
   /** Fruta extra con su marco. En los últimos segundos parpadea. */
@@ -304,17 +351,10 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     if (blinking > 0 && Math.floor(blinking / BONUS_BLINK_STEP) % 2 === 1) {
       return;
     }
-    drawFruit(ctx, bonus, PALETTE.bonusFruit);
-    ctx.strokeStyle = PALETTE.bonusFrame;
-    ctx.lineWidth = BONUS_FRAME;
-    ctx.shadowColor = PALETTE.bonusFrame;
-    ctx.shadowBlur = GLOW;
-    ctx.strokeRect(
-      bonus.col * CELL + BONUS_FRAME / 2,
-      bonus.row * CELL + BONUS_FRAME / 2,
-      CELL - BONUS_FRAME,
-      CELL - BONUS_FRAME,
-    );
+    drawFruit(ctx, bonus, look.bonus);
+    ctx.shadowColor = look.bonus;
+    ctx.shadowBlur = look.glow;
+    strokeSquare(ctx, bonus, CELL, BONUS_FRAME, look.bonus);
     ctx.shadowBlur = 0;
   }
 
@@ -328,45 +368,114 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     );
   }
 
-  /** Dos ojos en el lado de la cabeza que mira hacia la dirección actual. */
+  /** Marco centrado en la celda. `size` es su lado exterior. */
+  function strokeSquare(
+    ctx: CanvasRenderingContext2D,
+    { col, row }: Cell,
+    size: number,
+    line: number,
+    color: string,
+  ): void {
+    const margin = (CELL - size + line) / 2;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = line;
+    ctx.strokeRect(
+      col * CELL + margin,
+      row * CELL + margin,
+      size - line,
+      size - line,
+    );
+  }
+
+  /** Une dos segmentos contiguos. No hace nada si el borde los separa. */
+  function drawJoint(ctx: CanvasRenderingContext2D, a: Cell, b: Cell): void {
+    if (Math.abs(a.col - b.col) + Math.abs(a.row - b.row) !== 1) return;
+    const gap = CELL - SEGMENT_SIZE;
+    const w = a.col === b.col ? SEGMENT_SIZE : gap;
+    const h = a.row === b.row ? SEGMENT_SIZE : gap;
+    ctx.fillRect(
+      ((a.col + b.col + 1) * CELL - w) / 2,
+      ((a.row + b.row + 1) * CELL - h) / 2,
+      w,
+      h,
+    );
+  }
+
+  /**
+   * Dos ojos en el lado de la cabeza que mira hacia la dirección actual. Al
+   * morderse son dos aspas.
+   */
   function drawEyes(ctx: CanvasRenderingContext2D, head: Cell): void {
     const forward = STEPS[direction];
     const x = (head.col + 0.5) * CELL + forward.col * EYE_FORWARD;
     const y = (head.row + 0.5) * CELL + forward.row * EYE_FORWARD;
-    ctx.fillStyle = PALETTE.eyes;
+    ctx.fillStyle = look.snake.eyes;
+    ctx.strokeStyle = look.snake.eyes;
+    ctx.lineWidth = 2.5;
     for (const side of [-EYE_SIDE, EYE_SIDE]) {
-      ctx.fillRect(
-        x + forward.row * side - EYE_SIZE / 2,
-        y + forward.col * side - EYE_SIZE / 2,
-        EYE_SIZE,
-        EYE_SIZE,
-      );
+      const left = x + forward.row * side - EYE_SIZE / 2;
+      const top = y + forward.col * side - EYE_SIZE / 2;
+      if (!bitten) {
+        ctx.fillRect(left, top, EYE_SIZE, EYE_SIZE);
+        continue;
+      }
+      ctx.beginPath();
+      ctx.moveTo(left - 1, top - 1);
+      ctx.lineTo(left + EYE_SIZE + 1, top + EYE_SIZE + 1);
+      ctx.moveTo(left + EYE_SIZE + 1, top - 1);
+      ctx.lineTo(left - 1, top + EYE_SIZE + 1);
+      ctx.stroke();
+    }
+  }
+
+  function drawBody(ctx: CanvasRenderingContext2D): void {
+    const { body, outline } = look.snake;
+    for (let i = 1; i < snake.length; i++) {
+      const segment = snake[i];
+      if (bitten) {
+        strokeSquare(ctx, segment, SEGMENT_SIZE, SEGMENT_LINE, look.bitten);
+        continue;
+      }
+      ctx.fillStyle = body;
+      drawSegment(ctx, segment);
+      if (look.segments === "ribbon") drawJoint(ctx, segment, snake[i - 1]);
+      if (look.segments === "brick") {
+        strokeSquare(
+          ctx,
+          segment,
+          SEGMENT_SIZE - 12,
+          SEGMENT_LINE,
+          look.background,
+        );
+      }
+      if (outline) {
+        strokeSquare(ctx, segment, SEGMENT_SIZE, SEGMENT_LINE, outline);
+      }
     }
   }
 
   function drawSnake(ctx: CanvasRenderingContext2D): void {
-    const [head, ...body] = snake;
-    const color = bitten ? PALETTE.bitten : PALETTE.snake;
+    drawBody(ctx);
+    const color = bitten ? look.bitten : look.snake.head;
     ctx.fillStyle = color;
-    ctx.globalAlpha = BODY_ALPHA;
-    for (const segment of body) drawSegment(ctx, segment);
-    ctx.globalAlpha = 1;
-
     ctx.shadowColor = color;
-    ctx.shadowBlur = GLOW;
-    drawSegment(ctx, head);
+    ctx.shadowBlur = look.glow;
+    drawSegment(ctx, snake[0]);
     ctx.shadowBlur = 0;
-    drawEyes(ctx, head);
+    drawEyes(ctx, snake[0]);
   }
 
   /** Estilo activo y una muestra de sus frutas. */
   function drawSelector(ctx: CanvasRenderingContext2D): void {
     const { x, y, w, h, textY, fruitX, fruitY, fruitGap } = SELECTOR;
     const { id, label } = FRUIT_STYLES[styleIndex];
-    ctx.fillStyle = PALETTE.background;
+    ctx.fillStyle = look.background;
     ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = look.border;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
 
-    ctx.fillStyle = PALETTE.text;
+    ctx.fillStyle = look.text;
     ctx.font = "bold 24px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -379,17 +488,29 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
         i,
         fruitX + i * fruitGap,
         fruitY,
-        PALETTE.fruit,
+        look,
+        look.fruit,
         SELECTOR.fruitScale,
       );
     }
   }
 
+  /** Nombre de la skin, detrás de todo para no tapar la partida. */
+  function drawSkinName(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = look.label;
+    ctx.font = "13px monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`SKIN ${skin.name} · K`, 18, H - CELL / 2);
+  }
+
   function draw(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = PALETTE.background;
+    ctx.fillStyle = look.background;
     ctx.fillRect(0, 0, W, H);
     drawGrid(ctx);
-    if (fruit) drawFruit(ctx, fruit, PALETTE.fruit);
+    drawBorder(ctx);
+    drawSkinName(ctx);
+    if (fruit) drawFruit(ctx, fruit, look.fruit);
     if (bonus) drawBonus(ctx, bonus);
     drawSnake(ctx);
     if (phase === "ready") drawSelector(ctx);
@@ -430,6 +551,32 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     emit();
   }
 
+  // ── Skin y modo de color ──────────────────────────────────────────────────
+
+  function updateLook(): void {
+    const system = darkQuery?.matches ? "dark" : "light";
+    look = skin.looks[mode === "auto" ? system : mode];
+    needsRedraw = true; // también en pausa
+  }
+
+  function notifyAppearance(): void {
+    appearance = { skinId: skin.id, mode };
+    updateLook();
+    appearanceListeners.forEach((listener) => listener());
+  }
+
+  function changeSkin(next: Skin): void {
+    skin = next;
+    saveSkin(skin);
+    notifyAppearance();
+  }
+
+  function changeMode(next: ColorModeSetting): void {
+    mode = next;
+    saveMode(mode);
+    notifyAppearance();
+  }
+
   // ── Teclado ───────────────────────────────────────────────────────────────
 
   function changeStyle(offset: -1 | 1): void {
@@ -446,6 +593,10 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     if (event.code === "KeyP" || event.code === "Escape") {
       if (phase === "playing") pause();
       else resume();
+      return;
+    }
+    if (event.code === "KeyK") {
+      changeSkin(nextSkin(skin));
       return;
     }
     if (phase === "ready") {
@@ -503,6 +654,10 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     resizeCanvas();
     sprites.load();
 
+    darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    darkQuery.addEventListener("change", updateLook);
+    updateLook();
+
     window.addEventListener("keydown", onKeydown);
     document.addEventListener("visibilitychange", onVisibilityChange);
     watchDpr();
@@ -521,6 +676,8 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     window.removeEventListener("keydown", onKeydown);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     unwatchDpr();
+    darkQuery?.removeEventListener("change", updateLook);
+    darkQuery = null;
 
     canvas = null;
     ctx = null;
@@ -541,5 +698,25 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     if (canvas) rafId = requestAnimationFrame(loop);
   }
 
-  return { attach, detach, pause, resume, end, restart };
+  return {
+    attach,
+    detach,
+    pause,
+    resume,
+    end,
+    restart,
+    appearance: {
+      skins: SKINS,
+      get: () => appearance,
+      subscribe(listener) {
+        appearanceListeners.add(listener);
+        return () => appearanceListeners.delete(listener);
+      },
+      setSkin(id) {
+        const next = SKINS.find((candidate) => candidate.id === id);
+        if (next) changeSkin(next);
+      },
+      setMode: changeMode,
+    },
+  };
 };

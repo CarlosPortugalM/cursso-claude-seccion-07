@@ -22,11 +22,10 @@ import {
   POWERUP_SPEED,
   POWERUP_RADIUS,
   POWERUP_SPIN,
-  GLOW,
-  PALETTE,
   PICKUP_TTL_MIN,
   PICKUP_TTL_MAX,
 } from "./constants";
+import { drawPolygon, drawPowerUpBlock, type Look } from "./skins";
 
 // ── Utilidades ──────────────────────────────────────────────────────────────
 /** wrap(v, max) = ((v % max) + max) % max */
@@ -84,15 +83,19 @@ export class Bullet {
     if (this.ttl <= 0) this.dead = true;
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, look: Look): void {
+    const r = look.bulletRadius;
     ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.fillStyle = PALETTE.bullet;
-    ctx.shadowBlur = GLOW;
-    ctx.shadowColor = PALETTE.bullet;
-    ctx.beginPath();
-    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = look.bullet;
+    if (look.blocks) {
+      ctx.fillRect(this.x - r, this.y - r, r * 2, r * 2);
+    } else {
+      ctx.shadowBlur = look.glow;
+      ctx.shadowColor = look.bullet;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
@@ -148,27 +151,20 @@ export class Asteroid {
     ];
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
-    ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.rotate(this.rot);
-    ctx.strokeStyle = PALETTE.asteroid;
-    ctx.lineWidth = 1.5;
-    ctx.lineJoin = "round";
-    ctx.shadowBlur = GLOW;
-    ctx.shadowColor = PALETTE.asteroid;
-    ctx.beginPath();
-    ctx.moveTo(this.verts[0][0], this.verts[0][1]);
-    for (let i = 1; i < this.verts.length; i++) {
-      ctx.lineTo(this.verts[i][0], this.verts[i][1]);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.restore();
+  draw(ctx: CanvasRenderingContext2D, look: Look): void {
+    drawPolygon(ctx, this.verts, this.x, this.y, this.rot, look.asteroid, look);
   }
 }
 
 // ── Ship ──────────────────────────────────────────────────────────────────────
+// Silueta clásica: nariz, ala izquierda, muesca trasera y ala derecha.
+const SHIP_SHAPE = [
+  [20, 0],
+  [-12, -9],
+  [-7, 0],
+  [-12, 9],
+] as const;
+
 export class Ship {
   x = 0;
   y = 0;
@@ -236,45 +232,31 @@ export class Ship {
     return [new Bullet(ox, oy, this.angle)];
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, look: Look): void {
     if (this.dead) return;
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0)
       return;
 
-    ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.rotate(this.angle);
-    ctx.strokeStyle = PALETTE.ship;
-    ctx.lineWidth = 1.5;
-    ctx.lineJoin = "round";
-    ctx.shadowBlur = GLOW;
-    ctx.shadowColor = PALETTE.ship;
-
-    // Silueta clásica: triángulo con muesca trasera
-    ctx.beginPath();
-    ctx.moveTo(20, 0); // nariz
-    ctx.lineTo(-12, -9); // ala izquierda
-    ctx.lineTo(-7, 0); // muesca trasera
-    ctx.lineTo(-12, 9); // ala derecha
-    ctx.closePath();
-    ctx.stroke();
+    drawPolygon(ctx, SHIP_SHAPE, this.x, this.y, this.angle, look.ship, look);
 
     // Llama del propulsor
     if (this.thrusting && Math.random() > 0.35) {
-      ctx.save();
-      ctx.strokeStyle = PALETTE.flame;
-      ctx.shadowBlur = GLOW;
-      ctx.shadowColor = PALETTE.flame;
-      ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
-      ctx.lineTo(-8, 4);
-      ctx.stroke();
-      ctx.restore();
+      drawPolygon(
+        ctx,
+        [
+          [-8, -4],
+          [-8 - rand(6, 14), 0],
+          [-8, 4],
+        ],
+        this.x,
+        this.y,
+        this.angle,
+        look.flame,
+        look,
+        true,
+      );
     }
-
-    ctx.restore();
   }
 }
 
@@ -308,11 +290,19 @@ export class Particle {
     if (this.ttl <= 0) this.dead = true;
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, look: Look): void {
+    const fade = Math.max(0, this.ttl / this.life);
+    if (look.blocks) {
+      // Sin transparencias: el bloque encoge en lugar de desvanecerse.
+      const side = Math.ceil(fade * 4);
+      ctx.fillStyle = look.particle;
+      ctx.fillRect(this.x - side / 2, this.y - side / 2, side, side);
+      return;
+    }
     ctx.save();
-    ctx.globalAlpha = Math.max(0, this.ttl / this.life);
-    ctx.strokeStyle = PALETTE.particle;
-    ctx.lineWidth = 1;
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = look.particle;
+    ctx.lineWidth = look.lineWidth / 1.5;
     ctx.beginPath();
     ctx.moveTo(this.x, this.y);
     ctx.lineTo(this.x - this.vx * 0.05, this.y - this.vy * 0.05);
@@ -353,25 +343,36 @@ export class PowerUp {
     if (this.ttl <= 0) this.dead = true;
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  draw(ctx: CanvasRenderingContext2D, look: Look): void {
     // Parpadeo cuando está por desaparecer
     if (this.ttl < 3 && Math.floor(this.ttl * 8) % 2 === 0) return;
 
+    if (look.blocks) {
+      drawPowerUpBlock(ctx, this.x, this.y, look);
+      return;
+    }
+
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.strokeStyle = PALETTE.powerUp;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = look.powerUp.stroke;
+    ctx.lineWidth = look.lineWidth;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.shadowBlur = GLOW;
-    ctx.shadowColor = PALETTE.powerUp;
+    ctx.shadowBlur = look.glow;
+    ctx.shadowColor = look.powerUp.stroke;
 
     // Círculo del power-up
     ctx.beginPath();
     ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    if (look.powerUp.fill) {
+      ctx.fillStyle = look.powerUp.fill;
+      ctx.fill();
+    }
     ctx.stroke();
 
     // Icono: tres trazos en abanico
+    ctx.strokeStyle = look.powerUp.icon;
+    ctx.lineWidth = 1.5;
     ctx.rotate(this.rot);
     ctx.beginPath();
     for (const da of [-0.5, 0, 0.5]) {

@@ -1,5 +1,6 @@
-import { FALLBACK_RADIUS } from "./constants";
+import { FALLBACK_RADIUS, FRUIT_OUTLINE } from "./constants";
 import type { FruitStyle } from "./entities";
+import type { Look } from "./skins";
 
 // Copia de `references/snake-assets/fruits.png`. Según el `sprites.js` de esa
 // carpeta, la hoja viene de un juego de Google y se obtuvo en
@@ -99,6 +100,126 @@ const PIXEL_SCALE = 0.2;
 /** Lado mayor de las frutas de los otros dos estilos. */
 const FRUIT_SIZE = 34;
 
+/** Lado de cada bloque de las frutas reducidas a tonos. */
+const BLOCK = 2;
+
+/** Fruta ya preparada para una skin, con su contorno. Medidas del tablero. */
+type Tile = { image: HTMLCanvasElement; w: number; h: number };
+
+function createBuffer(w: number, h: number) {
+  const image = document.createElement("canvas");
+  image.width = Math.ceil(w);
+  image.height = Math.ceil(h);
+  return { image, ctx: image.getContext("2d", { willReadFrequently: true }) };
+}
+
+/** Tamaño de la fruta en el tablero. */
+function fruitSize(style: FruitStyle, [, , sw, sh]: Clip) {
+  const scale = style === "pixel" ? PIXEL_SCALE : FRUIT_SIZE / Math.max(sw, sh);
+  return { w: sw * scale, h: sh * scale };
+}
+
+/** Fruta con sus colores y un contorno. `res` son píxeles por unidad. */
+function outlinedTile(
+  sheet: HTMLImageElement,
+  style: FruitStyle,
+  sprite: number,
+  outline: string,
+  res: number,
+): Tile | null {
+  const clip = CLIPS[style][sprite];
+  const { w, h } = fruitSize(style, clip);
+  const tileW = w + 2 * FRUIT_OUTLINE;
+  const tileH = h + 2 * FRUIT_OUTLINE;
+  const shape = createBuffer(tileW * res, tileH * res);
+  const tile = createBuffer(tileW * res, tileH * res);
+  if (!shape.ctx || !tile.ctx) return null;
+
+  const pixel = style === "pixel";
+  const drawClip = (ctx: CanvasRenderingContext2D) => {
+    ctx.imageSmoothingEnabled = !pixel;
+    ctx.imageSmoothingQuality = "high";
+    const margin = FRUIT_OUTLINE * res;
+    ctx.drawImage(sheet, ...clip, margin, margin, w * res, h * res);
+  };
+
+  // La silueta, repetida alrededor de la fruta, forma el contorno.
+  drawClip(shape.ctx);
+  shape.ctx.globalCompositeOperation = "source-in";
+  shape.ctx.fillStyle = outline;
+  shape.ctx.fillRect(0, 0, shape.image.width, shape.image.height);
+  const steps = pixel ? 8 : 16;
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    let dx = Math.cos(angle);
+    let dy = Math.sin(angle);
+    if (pixel) {
+      // Esquinas rectas, como las del dibujo.
+      dx = Math.round(dx);
+      dy = Math.round(dy);
+    }
+    tile.ctx.drawImage(
+      shape.image,
+      dx * FRUIT_OUTLINE * res,
+      dy * FRUIT_OUTLINE * res,
+    );
+  }
+  drawClip(tile.ctx);
+  return { image: tile.image, w: tileW, h: tileH };
+}
+
+function parseHex(hex: string): readonly [number, number, number] {
+  const value = parseInt(hex.slice(1), 16);
+  return [value >> 16, (value >> 8) & 255, value & 255];
+}
+
+/** Fruta en bloques, reducida a tres tonos más el del contorno. */
+function tonedTile(
+  sheet: HTMLImageElement,
+  style: FruitStyle,
+  sprite: number,
+  outline: string,
+  tones: readonly string[],
+): Tile | null {
+  const clip = CLIPS[style][sprite];
+  const size = fruitSize(style, clip);
+  const w = Math.round(size.w / BLOCK) + 2;
+  const h = Math.round(size.h / BLOCK) + 2;
+  const { image, ctx } = createBuffer(w, h);
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = style !== "pixel";
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sheet, ...clip, 1, 1, w - 2, h - 2);
+
+  const source = ctx.getImageData(0, 0, w, h).data;
+  const result = ctx.createImageData(w, h);
+  const isSolid = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < w && y < h && source[(y * w + x) * 4 + 3] > 127;
+  const colors = tones.map(parseHex);
+  const edge = parseHex(outline);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let color = edge;
+      if (isSolid(x, y)) {
+        const light =
+          0.3 * source[i] + 0.59 * source[i + 1] + 0.11 * source[i + 2];
+        color = colors[light < 85 ? 0 : light < 150 ? 1 : 2];
+      } else if (
+        !isSolid(x - 1, y) &&
+        !isSolid(x + 1, y) &&
+        !isSolid(x, y - 1) &&
+        !isSolid(x, y + 1)
+      ) {
+        continue;
+      }
+      result.data.set([...color, 255], i);
+    }
+  }
+  ctx.putImageData(result, 0, 0);
+  return { image, w: w * BLOCK, h: h * BLOCK };
+}
+
 /**
  * Dibujo de las frutas con la hoja de sprites. Mientras no está lista, o si
  * falla, cada fruta es un círculo.
@@ -106,6 +227,9 @@ const FRUIT_SIZE = 34;
 export function createSprites(onReady: () => void) {
   let sheet: HTMLImageElement | null = null;
   let ready = false;
+  /** Frutas ya preparadas para `tilesLook`. */
+  const tiles = new Map<string, Tile | null>();
+  let tilesLook: Look | null = null;
 
   /** Pide la imagen la primera vez. Después no hace nada. */
   function load(): void {
@@ -118,41 +242,63 @@ export function createSprites(onReady: () => void) {
     sheet.src = SHEET_URL;
   }
 
-  /** Dibuja la fruta con el centro en `x`, `y`. `zoom` es 1 en el tablero. */
+  function getTile(
+    style: FruitStyle,
+    sprite: number,
+    look: Look,
+    outline: string,
+    res: number,
+  ): Tile | null {
+    if (!sheet || !ready) return null;
+    if (tilesLook !== look) {
+      tiles.clear();
+      tilesLook = look;
+    }
+    const key = `${style}:${sprite}:${outline}:${res}`;
+    let tile = tiles.get(key);
+    if (tile === undefined) {
+      tile = look.fruitTones
+        ? tonedTile(sheet, style, sprite, outline, look.fruitTones)
+        : outlinedTile(sheet, style, sprite, outline, res);
+      tiles.set(key, tile);
+    }
+    return tile;
+  }
+
+  /**
+   * Dibuja la fruta con el centro en `x`, `y`. `outline` es el color de su
+   * contorno, y `zoom` es 1 en el tablero.
+   */
   function drawFruit(
     ctx: CanvasRenderingContext2D,
     style: FruitStyle,
     sprite: number,
     x: number,
     y: number,
-    fallback: string,
+    look: Look,
+    outline: string,
     zoom = 1,
   ): void {
-    if (!sheet || !ready) {
-      ctx.fillStyle = fallback;
+    const density = ctx.getTransform().a;
+    const tile = getTile(style, sprite, look, outline, density * zoom);
+    if (!tile) {
+      ctx.fillStyle = outline;
       ctx.beginPath();
       ctx.arc(x, y, FALLBACK_RADIUS * zoom, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
-    const [sx, sy, sw, sh] = CLIPS[style][sprite];
-    const pixel = style === "pixel";
-    const scale = zoom * (pixel ? PIXEL_SCALE : FRUIT_SIZE / Math.max(sw, sh));
-    const w = sw * scale;
-    const h = sh * scale;
+    const blocks = style === "pixel" || look.fruitTones !== undefined;
+    const w = tile.w * zoom;
+    const h = tile.h * zoom;
     const left = x - w / 2;
     const top = y - h / 2;
-    ctx.imageSmoothingEnabled = !pixel;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingEnabled = !blocks;
     ctx.drawImage(
-      sheet,
-      sx,
-      sy,
-      sw,
-      sh,
-      pixel ? Math.round(left) : left,
-      pixel ? Math.round(top) : top,
+      tile.image,
+      blocks ? Math.round(left) : left,
+      blocks ? Math.round(top) : top,
       w,
       h,
     );

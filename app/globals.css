@@ -677,6 +677,25 @@
 .hud-stat.level .v { color: var(--yellow); text-shadow: 0 0 6px rgba(245,255,0,0.5); }
 .hud-actions { display: flex; gap: 10px; }
 
+/* Selector de skin y modo. La altura mínima evita el salto al cargar el motor. */
+.player-look { display: flex; flex-wrap: wrap; gap: 8px 28px; min-height: 36px; margin-bottom: 14px; }
+.look-group { display: flex; align-items: center; }
+.look-label { margin-right: 12px; font-size: 12px; color: var(--ink-dim); }
+.look-option {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ink-faint);
+  background: var(--bg-2);
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.look-option + .look-option { margin-left: -1px; }
+.look-option:hover { color: var(--ink); }
+.look-option[aria-pressed="true"] { background: var(--cyan); border-color: var(--cyan); color: var(--bg); font-weight: 700; }
+.look-option:focus-visible { position: relative; outline: 2px solid var(--yellow); outline-offset: 2px; }
+
 /* La CRT cabe entera en la ventana: el alto libre limita su ancho, en 4:3.
    --crt-chrome es el alto de todo lo que no es pantalla: Nav, HUD, márgenes,
    marco y pie. Si cambia alguno, hay que ajustarlo. */
@@ -696,6 +715,8 @@
     0 30px 80px -20px rgba(0,245,255,0.35);
   overflow: hidden;
 }
+/* Con selector de aspecto: 36px de alto y 14px de margen más. */
+.player-look + .crt { --crt-chrome: 362px; }
 .crt::before {
   content: "";
   position: absolute; inset: 0;

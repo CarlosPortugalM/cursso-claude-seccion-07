@@ -18,6 +18,7 @@ import {
 } from "@/lib/scores";
 import { useUser } from "@/lib/user";
 import { getEngineMeta } from "@/games/registry";
+import { AppearancePicker } from "@/components/appearance-picker";
 import { useGameEngine } from "@/games/use-game-engine";
 import type { EngineCallbacks, EngineState } from "@/games/types";
 
@@ -236,6 +237,14 @@ export function GamePlayer({ game }: { game: Game }) {
           </Link>
         </div>
       </div>
+
+      {engineMeta?.skins && (
+        <div className="player-look">
+          {engine?.appearance && (
+            <AppearancePicker control={engine.appearance} />
+          )}
+        </div>
+      )}
 
       <div className="crt">
         <div className="crt-screen">

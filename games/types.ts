@@ -13,7 +13,26 @@ export type EngineCallbacks = {
   onGameOver: (finalScore: number) => void;
 };
 
+/** Modo de color del canvas. `auto` sigue la preferencia del sistema. */
+export type ColorModeSetting = "auto" | "dark" | "light";
+
+export type Appearance = { skinId: string; mode: ColorModeSetting };
+
+/** Skins y modo de color que el Reproductor ofrece en su selector. */
+export type AppearanceControl = {
+  skins: readonly { id: string; name: string }[];
+  /** Devuelve la misma referencia mientras no haya cambios. */
+  get(): Appearance;
+  /** Avisa de los cambios, también de los hechos con el teclado. */
+  subscribe(listener: () => void): () => void;
+  setSkin(id: string): void;
+  setMode(mode: ColorModeSetting): void;
+};
+
 export interface GameEngine {
+  /** Solo en los juegos con selector de aspecto (`EngineMeta.skins`). */
+  appearance?: AppearanceControl;
+
   /** Registra los listeners y arranca el rAF. Idempotente. */
   attach(canvas: HTMLCanvasElement): void;
   /** Pausa si está en "playing", cancela el rAF y quita los listeners. Idempotente. */
@@ -36,4 +55,6 @@ export type EngineMeta = {
   controls: string;
   /** Vidas iniciales. `null` si el juego no tiene vidas: el HUD las oculta. */
   lives: number | null;
+  /** El motor expone `appearance`: el Reproductor reserva sitio al selector. */
+  skins?: boolean;
 };

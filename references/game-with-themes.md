@@ -6,10 +6,10 @@ Todo juego debe tener al menos Clásico (por defecto), Neón y Retro, legibles e
 
 | Juego | Id | Clásico | Neón | Retro | Adicionales | Por defecto | Oscuro | Claro | Estado | Fecha |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ROCAS | `rocas` | No | No | No | — | — | — | — | Sin skins | — |
+| ROCAS | `rocas` | Sí | Sí | Sí | — | Clásico | Validado | Validado | Completo | 2026-12-30 |
 | CAÍDA | `caida` | No | Sí | Sí | Pastel, Pixel art | Neón | Sin validar | No | Incompleto | — |
-| BLOQUE BUSTER | `bloque-buster` | No | No | No | — | — | — | — | Sin skins | — |
-| SERPENTINA | `serpentina` | No | No | No | — | — | — | — | Sin skins | — |
+| BLOQUE BUSTER | `bloque-buster` | Sí | Sí | Sí | — | Clásico | Validado | Validado | Completo | 2026-12-30 |
+| SERPENTINA | `serpentina` | Sí | Sí | Sí | — | Clásico | Validado | Validado | Completo | 2026-12-30 |
 
 - **Sin skins:** el juego tiene un único aspecto.
 - **Incompleto:** falta alguna skin o paleta, Clásico no es la de por defecto, o queda algo sin validar.

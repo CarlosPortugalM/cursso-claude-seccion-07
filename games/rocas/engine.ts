@@ -1,11 +1,16 @@
-import type { EnginePhase, EngineState, CreateEngine } from "../types";
+import type {
+  Appearance,
+  ColorModeSetting,
+  CreateEngine,
+  EnginePhase,
+  EngineState,
+} from "../types";
 import {
   W,
   H,
   TRIPLE_CHANCE,
   TRIPLE_MIN,
   TRIPLE_MAX,
-  PALETTE,
   POINTS,
 } from "./constants";
 import {
@@ -17,6 +22,16 @@ import {
   dist,
   rand,
 } from "./entities";
+import {
+  SKINS,
+  loadMode,
+  loadSkin,
+  nextSkin,
+  saveMode,
+  saveSkin,
+  type Look,
+  type Skin,
+} from "./skins";
 
 // Estado inicial que se compara en emit()
 const initialState: EngineState = {
@@ -53,6 +68,12 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
   let lastEmitted: EngineState = initialState;
   let connectedToCanvas = false;
   let dprQuery: MediaQueryList | null = null;
+  let darkQuery: MediaQueryList | null = null;
+  let skin = loadSkin();
+  let mode = loadMode();
+  let look: Look = skin.looks.dark; // `attach` lo ajusta al modo elegido
+  let appearance: Appearance = { skinId: skin.id, mode };
+  const appearanceListeners = new Set<() => void>();
 
   // Partida inicial en fase "ready", con los asteroides ya colocados.
   resetGame();
@@ -271,32 +292,46 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
 
   function draw(ctx: CanvasRenderingContext2D): void {
     // Fondo
-    ctx.fillStyle = PALETTE.background;
+    ctx.fillStyle = look.background;
     ctx.fillRect(0, 0, W, H);
 
+    // Nombre de la skin, detrás de todo para no tapar la partida
+    ctx.fillStyle = look.label;
+    ctx.font = "13px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(`SKIN ${skin.name} · K`, 18, H - 18);
+
     // Partículas
-    particles.forEach((p) => p.draw(ctx));
+    particles.forEach((p) => p.draw(ctx, look));
 
     // Asteroides
-    asteroids.forEach((a) => a.draw(ctx));
+    asteroids.forEach((a) => a.draw(ctx, look));
 
     // Balas
-    bullets.forEach((b) => b.draw(ctx));
+    bullets.forEach((b) => b.draw(ctx, look));
 
     // Power-up
     if (powerUp) {
-      powerUp.draw(ctx);
+      powerUp.draw(ctx, look);
     }
 
     // Nave
-    ship.draw(ctx);
+    ship.draw(ctx, look);
 
     // Texto TRIPLE si corresponde
     if (tripleTimer > 0) {
-      ctx.fillStyle = PALETTE.powerUp;
+      const text = `TRIPLE ${Math.ceil(tripleTimer)}s`;
       ctx.font = "15px monospace";
       ctx.textAlign = "left";
-      ctx.fillText(`TRIPLE ${Math.ceil(tripleTimer)}s`, 14, 48);
+      if (look.asteroid.fill) {
+        // Contorno del color del fondo: se lee aunque pase una roca maciza.
+        ctx.strokeStyle = look.background;
+        ctx.lineWidth = 5;
+        ctx.lineJoin = "round";
+        ctx.strokeText(text, 14, 48);
+      }
+      ctx.fillStyle = look.text;
+      ctx.fillText(text, 14, 48);
     }
   }
 
@@ -342,6 +377,32 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     emit();
   }
 
+  // ── Skin y modo de color ────────────────────────────────────────────
+
+  function updateLook(): void {
+    const system = darkQuery?.matches ? "dark" : "light";
+    look = skin.looks[mode === "auto" ? system : mode];
+    needsRedraw = true; // también en pausa
+  }
+
+  function notifyAppearance(): void {
+    appearance = { skinId: skin.id, mode };
+    updateLook();
+    appearanceListeners.forEach((listener) => listener());
+  }
+
+  function changeSkin(next: Skin): void {
+    skin = next;
+    saveSkin(skin);
+    notifyAppearance();
+  }
+
+  function changeMode(next: ColorModeSetting): void {
+    mode = next;
+    saveMode(mode);
+    notifyAppearance();
+  }
+
   // ── Event handlers ──────────────────────────────────────────────────
 
   function onKeydown(event: KeyboardEvent): void {
@@ -379,6 +440,12 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
       } else if (phase === "paused") {
         resume();
       }
+      return;
+    }
+
+    // KeyK sin event.repeat: siguiente skin, sin cambiar de fase
+    if (event.code === "KeyK") {
+      if (!event.repeat) changeSkin(nextSkin(skin));
       return;
     }
 
@@ -446,7 +513,11 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
 
     // Ajustar tamaño
     resizeCanvas();
-    needsRedraw = true;
+
+    // Modo claro u oscuro del sistema
+    darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    darkQuery.addEventListener("change", updateLook);
+    updateLook();
 
     // Registrar listeners
     window.addEventListener("keydown", onKeydown);
@@ -505,6 +576,8 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     window.removeEventListener("keyup", onKeyup);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     unwatchDpr();
+    darkQuery?.removeEventListener("change", updateLook);
+    darkQuery = null;
 
     // vacía keys
     keys.clear();
@@ -546,5 +619,18 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     resume,
     end,
     restart,
+    appearance: {
+      skins: SKINS,
+      get: () => appearance,
+      subscribe(listener) {
+        appearanceListeners.add(listener);
+        return () => appearanceListeners.delete(listener);
+      },
+      setSkin(id) {
+        const next = SKINS.find((candidate) => candidate.id === id);
+        if (next) changeSkin(next);
+      },
+      setMode: changeMode,
+    },
   };
 };
