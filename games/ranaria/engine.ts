@@ -74,6 +74,8 @@ const HOP_KEYS: Readonly<Partial<Record<string, Direction>>> = {
   ArrowDown: "down",
   ArrowLeft: "left",
   ArrowRight: "right",
+  // Atajo para avanzar. La pulsación que empieza la partida no salta.
+  Space: "up",
 };
 
 function isTyping(target: EventTarget | null): boolean {

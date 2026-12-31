@@ -50,11 +50,11 @@ Las skins no forman parte del plan. Las añade después `skin-designer`, que lan
 
 ### Controles
 
-| Tecla           | Acción                                             |
-| --------------- | -------------------------------------------------- |
-| `↑` `↓` `←` `→` | Salta una celda en esa dirección.                  |
-| `Espacio`       | Empieza la partida. Durante el juego no hace nada. |
-| `P` / `Escape`  | Pausa y reanuda.                                   |
+| Tecla           | Acción                                                    |
+| --------------- | --------------------------------------------------------- |
+| `↑` `↓` `←` `→` | Salta una celda en esa dirección.                         |
+| `Espacio`       | Empieza la partida. Durante el juego, salta hacia arriba. |
+| `P` / `Escape`  | Pausa y reanuda.                                          |
 
 En móvil:
 
@@ -221,7 +221,7 @@ No hay tablas, vistas ni tipos compartidos nuevos.
 ranaria: {
   load: () => import("./ranaria/engine").then((m) => m.createRanariaEngine),
   meta: {
-    controls: "FLECHAS SALTAR · LLENA LOS 5 NENÚFARES",
+    controls: "FLECHAS O ESPACIO SALTAR · LLENA LOS 5 NENÚFARES",
     lives: 3,
     touch: {
       buttons: [
@@ -351,6 +351,10 @@ Conservadas del spec original:
 
 - **Sí:** cuadrícula de 16×14, salto de 120 ms, 3 vidas, 5 bocas, tortugas que se sumergen y la misma tabla de puntos.
 - **No:** sprites, power-ups ni enemigos en el río. Van en otro spec.
+
+Cambiada tras la implementación, a petición del usuario:
+
+- **Sí:** `Espacio` salta hacia arriba durante el juego. La pulsación que empieza la partida no salta.
 
 Cambiadas respecto al original:
 
