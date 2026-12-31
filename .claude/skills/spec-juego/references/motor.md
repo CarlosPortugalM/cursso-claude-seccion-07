@@ -23,12 +23,23 @@ Cada juego añade una entrada en `games/registry.ts`:
 ```ts
 <id>: {
   load: () => import("./<id>/engine").then((m) => m.create<Nombre>Engine),
-  meta: { controls: "← → MOVER · ESPACIO LANZAR", lives: 3 },
+  meta: {
+    controls: "← → MOVER · ESPACIO LANZAR",
+    lives: 3,
+    touch: {
+      buttons: [
+        { code: "ArrowLeft", text: "◀", label: "Mover a la izquierda", zone: "left", col: 1, row: 2 },
+        { code: "ArrowRight", text: "▶", label: "Mover a la derecha", zone: "left", col: 3, row: 2 },
+        { code: "Space", text: "LANZAR", label: "Lanzar la pelota", zone: "right", col: 2, row: 1 },
+      ],
+    },
+  },
 },
 ```
 
 - `controls` es la línea de la pantalla de inicio. Va en mayúsculas y separada por `·`.
 - `lives` son las vidas iniciales. Con `null`, el HUD no muestra "Vidas" y el motor emite siempre `lives: 0`.
+- `touch` es obligatorio: todo juego debe poder jugarse en móvil. Ver "Controles táctiles".
 - El `import()` tiene que ser dinámico. El registro también se carga en el servidor y en los juegos sin motor.
 
 `components/game-player.tsx` toma el título del catálogo y lo demás de `meta`. No necesita cambios ni casos especiales por id.
@@ -56,6 +67,10 @@ Cada juego añade una entrada en `games/registry.ts`:
 - **Estado inicial:** puntuación 0, nivel 1 y las vidas de `meta`. El Reproductor lo supone y lo pinta antes de que el motor emita nada.
 - **Puntuación:** entero entre 0 y `MAX_SCORE` (`lib/scores.ts`). Si la fórmula usa decimales, se redondea al sumar. Si una partida larga puede superar el máximo, se limita: `saveScore` rechaza cualquier otro valor.
 
+- **`press(code)` y `release(code)`** equivalen a pulsar y soltar una tecla. Los usan los botones táctiles. No hacen nada en `over`, y un `release` sin pulsación previa tampoco.
+- **`setDisplay({ touch, narrow })`** cambia los textos y la vista, y fuerza un dibujo. Se puede llamar antes de `attach`, así que solo guarda el valor si aún no hay canvas.
+- **`sound`** es obligatorio si el juego suena: es lo que muestra el botón SONIDO en móvil. Avisa también de los cambios hechos con `M`.
+
 ## Tiempo
 
 - `dt` en segundos, limitado a 0,05. La velocidad del juego no depende de los fps.
@@ -65,15 +80,40 @@ Cada juego añade una entrada en `games/registry.ts`:
 
 ## Teclado
 
+- `onKeydown` solo filtra el evento y delega en `press(event.code)`; `onKeyup`, en `release`. Así el teclado y los botones siguen el mismo camino.
 - `keydown` y `keyup` en `window`, comparando `event.code`.
 - Se ignoran los eventos con `ctrl`, `meta` o `alt`, los que vienen de `input`, `textarea` o `contentEditable`, y todos en la fase `over`. En el modal se escribe el nombre del jugador.
 - `preventDefault` de `Espacio` y las flechas, para que la página no haga scroll.
 - Las teclas pulsadas se vacían al pausar y en `detach`.
 - Las acciones de un solo golpe (disparar, rotar una pieza, caída instantánea) ignoran `event.repeat`. Si mantener la tecla debe repetir el movimiento, se usan contadores propios con `dt`: la repetición del sistema cambia en cada equipo.
 
+## Controles táctiles
+
+Con `(pointer: coarse)`, el Reproductor muestra una consola portátil: cruceta a la izquierda y botones redondos a la derecha. El motor no la dibuja ni registra eventos táctiles; solo declara `meta.touch`.
+
+- **Cruceta (`zone: "left"`):** las cuatro direcciones de una rejilla de 3×3. Arriba es `col: 2, row: 1`; izquierda, `1, 2`; derecha, `3, 2`; abajo, `2, 3`. Los brazos sin uso se ven, pero no responden.
+- **Botones redondos (`zone: "right"`):** una rejilla de 2×2. La acción principal va en `col: 2, row: 1` y la segunda en `col: 1, row: 2`. Con más de dos se juega mal con un solo pulgar.
+- **`text`** es la acción escrita bajo el botón, en mayúsculas y corta. **`label`** la describe para lectores de pantalla.
+- Mantener un botón equivale a mantener su tecla, y se pueden pulsar varios a la vez.
+- Toda acción necesaria para jugar tiene botón. Una tecla alternativa, como `Z` en CAÍDA, no lo necesita.
+- EMPEZAR envía `Space`. PAUSA, REANUDAR, FIN, el sonido y las skins ya los pone el Reproductor.
+- **`readyOption`** añade una fila `◀ TEXTO ▶` al panel de inicio, que envía `ArrowLeft` y `ArrowRight`. Es para juegos con algo que elegir antes de empezar, como la fruta de SERPENTINA.
+- Con `display.touch`, el canvas no nombra teclas: ni la línea de controles, ni "PULSA ESPACIO". Si un aviso hace falta, nombra el botón: "PULSA SACAR PARA CONTINUAR".
+- Un motor que use el ratón escucha eventos de puntero e ignora los de `pointerType` `touch`.
+
+### Vista estrecha
+
+En vertical, un mundo de 800×600 queda pequeño. Si los laterales no son parte del juego, el motor puede mostrar solo una zona:
+
+- `touch.narrow: { w, h }` declara su tamaño, y el Reproductor da esa proporción a la pantalla.
+- Con `display.narrow`, `resizeCanvas` ajusta el buffer a esa zona y desplaza el origen con `setTransform`. El tamaño debe coincidir con el declarado.
+- Solo cambia lo que se ve. Las reglas, las coordenadas y las velocidades son las mismas.
+- La información imprescindible de los laterales se recoloca dentro de la zona, como el panel derecho de CAÍDA. La autoría de los gráficos va en `credit`, en la skin, y la muestra el Reproductor.
+- Los modelos son `games/caida/` (tablero y panel) y `games/bloque-buster/` (solo el campo). Los juegos que usan todo el mundo, como ROCAS, no la declaran.
+
 ## Canvas
 
-- El mundo lógico es siempre `W = 800` y `H = 600`, porque `.crt-screen` es 4:3. Con otras proporciones la imagen se deformaría.
+- El mundo lógico es siempre `W = 800` y `H = 600`, porque `.crt-screen` es 4:3. Con otras proporciones la imagen se deformaría. La única excepción es la vista estrecha.
 - Un tablero vertical se escala y se centra dentro de ese mundo. Por ejemplo, uno de 10×20 celdas cabe con celdas de 28 px (280×560). Los laterales sirven para información del juego, como la siguiente pieza.
 - El buffer se escala por `Math.min(devicePixelRatio, 2)` con `setTransform`, y se rehace si cambia la densidad.
 - En pausa la imagen queda congelada. Tras `attach` se fuerza un dibujo.

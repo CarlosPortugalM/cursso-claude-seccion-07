@@ -7,7 +7,7 @@ salvo que no aplique al juego.
 # SPEC <NN> — <TÍTULO>: <qué se hace, en pocas palabras>
 
 > **Estado:** Borrador.
-> **Depende de:** SPEC 05, SPEC 06
+> **Depende de:** SPEC 05, SPEC 06, SPEC 10
 > **Fecha:** <AAAA-MM-DD>
 > **Objetivo:** <Una sola frase: qué juego, de dónde sale y dónde se podrá jugar y competir.>
 
@@ -15,7 +15,7 @@ salvo que no aplique al juego.
 
 <De dónde parte el juego (carpeta o idea), en qué estado está hoy su entrada del catálogo y qué obliga a adaptarlo.>
 
-El motor sigue el contrato de SPEC 05 y el ranking reutiliza el de SPEC 06. Las normas comunes están en dos guías que forman parte de este spec:
+El motor sigue el contrato de SPEC 05, el ranking reutiliza el de SPEC 06 y los controles táctiles, los de SPEC 10. Las normas comunes están en dos guías que forman parte de este spec:
 
 - `.claude/skills/spec-juego/references/motor.md`
 - `.claude/skills/spec-juego/references/integracion.md`
@@ -27,13 +27,13 @@ El motor sigue el contrato de SPEC 05 y el ranking reutiliza el de SPEC 06. Las 
 - Motor `<id>` en `games/<id>/`, registrado en `games/registry.ts`.
 - <Una línea por mecánica, con sus valores.>
 - Paleta neón de la plataforma.
+- Controles táctiles en `meta.touch`, con las piezas de SPEC 10.
 - Guardado de puntuaciones y rankings reales, con las piezas de SPEC 06.
 - <Entrada nueva del catálogo con su portada, o corrección de textos.>
 
 **Fuera de alcance (para specs futuros):**
 
 - <Extras del original que no entran.>
-- Controles táctiles.
 - <Sonido, si el juego no lo lleva.>
 - Cambios en `GameEngine`, en `components/game-player.tsx` o en las tablas de Supabase.
 
@@ -48,6 +48,16 @@ El motor sigue el contrato de SPEC 05 y el ranking reutiliza el de SPEC 06. Las 
 | `Espacio`      | Empieza la partida. Durante el juego, <acción>. |
 | <tecla>        | <acción, y si se repite al mantenerla>          |
 | `P` / `Escape` | Pausa y reanuda.                                |
+
+En móvil:
+
+| Botón                     | Tecla   | Texto    |
+| ------------------------- | ------- | -------- |
+| Cruceta, <dirección>      | <tecla> | <flecha> |
+| Redondo, <arriba o abajo> | <tecla> | <ACCIÓN> |
+
+- **Opción previa:** <texto de `readyOption` y qué elige, o "no hay">.
+- **Vista en vertical:** <zona visible (X, Y y tamaño) y qué información se recoloca, o "el mundo entero, sin vista estrecha">.
 
 ### Puntuación, vidas y nivel
 
@@ -79,7 +89,14 @@ No hay tablas, vistas ni tipos compartidos nuevos.
 // games/registry.ts
 <id>: {
   load: () => import("./<id>/engine").then((m) => m.create<Nombre>Engine),
-  meta: { controls: "<CONTROLES>", lives: <n o null> },
+  meta: {
+    controls: "<CONTROLES>",
+    lives: <n o null>,
+    touch: {
+      buttons: [<un TouchButton por fila de la tabla de móvil>],
+      <readyOption y narrow, si se usan>
+    },
+  },
 },
 ```
 
@@ -107,7 +124,7 @@ tiene un corte natural, pártelo. El último paso no es "probar todo": eso son l
 
 1. Leer las dos guías citadas arriba y `games/rocas/engine.ts`. Crear `constants.ts` y `entities.ts`. Verificación: lint y tipos pasan, y la aplicación no cambia.
 2. <Solo si la entrada es nueva: añadirla a `GAMES` y crear la portada con la skill `frontend-design`. Verificación: con las variables públicas de Supabase vacías, el juego aparece en `/games` con su portada y sigue simulado.>
-3. Crear `engine.ts` con el ciclo de vida, las fases y <la mecánica básica>, y registrarlo. Verificación: el juego se puede empezar, pausar y terminar en `/games/<id>/play`.
+3. Crear `engine.ts` con el ciclo de vida, las fases y <la mecánica básica>, y registrarlo con sus botones táctiles. Verificación: el juego se puede empezar, pausar y terminar en `/games/<id>/play`.
 4. <Resto de mecánicas, en uno o varios pasos, cada uno con su verificación.>
 5. <Solo si cambia el catálogo: escribir la migración, enseñar el SQL al usuario y esperar su confirmación antes de aplicarla. Guardar el archivo con la versión que asigne Supabase. Verificación: la fila coincide con `GAMES`.>
 
@@ -129,6 +146,14 @@ Plataforma:
 - [ ] Las flechas y el espacio no mueven la página. Escribir en el modal no afecta al juego.
 - [ ] La imagen ocupa toda la CRT sin deformarse y se ve nítida con `devicePixelRatio` 2.
 - [ ] Ningún texto visible usa el nombre comercial del juego original.
+
+Móvil (ventana de 360×740 y de 844×390, con pantalla táctil):
+
+- [ ] Una partida entera se juega solo con los botones: empezar, <acciones>, pausar, reanudar y terminar.
+- [ ] Mantener <botón> repite o mantiene la acción, y funciona a la vez que <otro botón>.
+- [ ] Ningún texto del canvas nombra teclas.
+- [ ] <Con vista estrecha: en vertical se ve <zona> sin deformarse ni cortar información.>
+- [ ] Girar el dispositivo pausa la partida y conserva su estado.
 
 Leaderboard y catálogo:
 
