@@ -1,6 +1,6 @@
 # SPEC 10 — Plataforma usable en móvil con controles táctiles
 
-> **Estado:** Borrador
+> **Estado:** Aprobado.
 > **Depende de:** SPEC 05, SPEC 07, SPEC 08, SPEC 09
 > **Fecha:** 2026-12-30
 > **Objetivo:** Hacer que toda la plataforma se pueda usar en móviles y tablets sin teclado ni ratón, con botones táctiles en los 4 juegos con motor.
