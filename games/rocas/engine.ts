@@ -2,6 +2,7 @@ import type {
   Appearance,
   ColorModeSetting,
   CreateEngine,
+  Display,
   EnginePhase,
   EngineState,
 } from "../types";
@@ -64,6 +65,7 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let dpr = 1;
+  let display: Display = { touch: false, narrow: false };
   let needsRedraw = false;
   let lastEmitted: EngineState = initialState;
   let connectedToCanvas = false;
@@ -296,10 +298,12 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     ctx.fillRect(0, 0, W, H);
 
     // Nombre de la skin, detrás de todo para no tapar la partida
-    ctx.fillStyle = look.label;
-    ctx.font = "13px monospace";
-    ctx.textAlign = "left";
-    ctx.fillText(`SKIN ${skin.name} · K`, 18, H - 18);
+    if (!display.touch) {
+      ctx.fillStyle = look.label;
+      ctx.font = "13px monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(`SKIN ${skin.name} · K`, 18, H - 18);
+    }
 
     // Partículas
     particles.forEach((p) => p.draw(ctx, look));
@@ -531,6 +535,11 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     rafId = requestAnimationFrame(loop);
   }
 
+  function setDisplay(next: Display): void {
+    display = next;
+    needsRedraw = true;
+  }
+
   function resizeCanvas(): void {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas!.width = W * dpr;
@@ -622,6 +631,7 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     restart,
     press,
     release,
+    setDisplay,
     appearance: {
       skins: SKINS,
       get: () => appearance,

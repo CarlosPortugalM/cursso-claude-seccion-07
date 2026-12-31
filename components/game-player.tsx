@@ -98,7 +98,7 @@ export function GamePlayer({ game }: { game: Game }) {
   const narrow = touch && portrait && narrowView !== undefined;
 
   useEffect(() => {
-    engine?.setDisplay?.({ touch, narrow });
+    engine?.setDisplay({ touch, narrow });
   }, [engine, touch, narrow]);
 
   // Simulación de SPEC 01 para los juegos sin motor registrado.

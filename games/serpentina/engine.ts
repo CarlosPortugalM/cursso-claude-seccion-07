@@ -3,6 +3,7 @@ import type {
   Appearance,
   ColorModeSetting,
   CreateEngine,
+  Display,
   EnginePhase,
   EngineState,
 } from "../types";
@@ -136,6 +137,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
   let darkQuery: MediaQueryList | null = null;
   let rafId: number | null = null;
   let lastTime: number | null = null;
+  let display: Display = { touch: false, narrow: false };
   let needsRedraw = false;
 
   // Si la imagen llega en pausa, se pide un dibujo con ella.
@@ -479,7 +481,8 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     ctx.font = "bold 24px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`◀ ${label} ▶`, W / 2, textY);
+    // En táctil, las flechas son botones del panel.
+    ctx.fillText(display.touch ? label : `◀ ${label} ▶`, W / 2, textY);
 
     for (let i = 0; i < SELECTOR.fruitCount; i++) {
       sprites.drawFruit(
@@ -497,6 +500,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
 
   /** Nombre de la skin, detrás de todo para no tapar la partida. */
   function drawSkinName(ctx: CanvasRenderingContext2D): void {
+    if (display.touch) return;
     ctx.fillStyle = look.label;
     ctx.font = "13px monospace";
     ctx.textAlign = "left";
@@ -623,6 +627,11 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
 
   // ── Canvas ────────────────────────────────────────────────────────────────
 
+  function setDisplay(next: Display): void {
+    display = next;
+    needsRedraw = true;
+  }
+
   function resizeCanvas(): void {
     if (!canvas || !ctx) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -714,6 +723,7 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     restart,
     press,
     release,
+    setDisplay,
     appearance: {
       skins: SKINS,
       get: () => appearance,

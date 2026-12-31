@@ -60,7 +60,7 @@ export interface GameEngine {
   /** Equivale a soltarla. Sin pulsación previa no hace nada. */
   release(code: string): void;
   /** Cambia textos y vista, y fuerza un dibujo. Se puede llamar antes de `attach`. */
-  setDisplay?(display: Display): void;
+  setDisplay(display: Display): void;
 }
 
 export type CreateEngine = (callbacks: EngineCallbacks) => GameEngine;
