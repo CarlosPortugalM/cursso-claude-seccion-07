@@ -188,6 +188,12 @@ export const LOG_H = 30;
 export const SHELL_SIZE = 30;
 export const GLOW = 8;
 
+/** Barra de tiempo, en coordenadas del mundo. */
+export const TIME_BAR = { textX: 100, x: 220, y: 572, w: 440, h: 16 } as const;
+/** Fracción de tiempo por debajo de la cual la barra cambia de color. */
+export const TIME_MEDIUM = 0.5;
+export const TIME_LOW = 0.25;
+
 // ── Colores ─────────────────────────────────────────────────────────────────
 // Repite los tokens de `app/globals.css`: el canvas no lee variables CSS.
 export const PALETTE = {

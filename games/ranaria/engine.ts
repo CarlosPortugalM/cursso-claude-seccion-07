@@ -14,9 +14,11 @@ import {
 import {
   clipToMap,
   createHop,
+  crossingTime,
   drawFrog,
   drawLanes,
   drawMap,
+  drawTimeBar,
   isDeadly,
   riverDrift,
   initialOffsets,
@@ -75,6 +77,8 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   let hop: Hop | null = null;
   /** Última pulsación sin ejecutar. */
   let pending: Direction | null = null;
+  /** Segundos que quedan para completar la travesía. */
+  let timeLeft = crossingTime(level);
   /** Pausa interna tras llegar o morir. Hacia fuera, la fase sigue igual. */
   let wait: Wait | null = null;
   /** Desde el golpe hasta que vuelve a la salida, o hasta otra partida. */
@@ -105,6 +109,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     facing = "up";
     hop = null;
     pending = null;
+    timeLeft = crossingTime(level);
     wait = null;
     dead = false;
   }
@@ -136,7 +141,10 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     diveClock += dt;
     drag(dt, factor);
     updateHop(dt);
-    if (!hop && isDeadly(row, x, offsets, diveClock)) loseLife();
+    timeLeft = Math.max(0, timeLeft - dt);
+    // En pleno salto no se comprueba nada: se resuelve al caer.
+    if (hop) return;
+    if (timeLeft === 0 || isDeadly(row, x, offsets, diveClock)) loseLife();
   }
 
   function updateWait({ kind, timeLeft }: Wait, dt: number): void {
@@ -194,6 +202,8 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     drawLanes(ctx, offsets, diveClock);
     drawFrog(ctx, x, row, facing, hop, dead);
     ctx.restore();
+
+    drawTimeBar(ctx, timeLeft / crossingTime(level));
   }
 
   // ── Fases ─────────────────────────────────────────────────────────────────

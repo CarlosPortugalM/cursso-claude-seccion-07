@@ -34,6 +34,9 @@ import {
   START_ROW,
   START_TIME,
   SUPPORT_MARGIN,
+  TIME_BAR,
+  TIME_LOW,
+  TIME_MEDIUM,
   VEHICLE_H,
 } from "./constants";
 
@@ -473,4 +476,32 @@ export function drawFrog(
     ctx.fill();
   }
   ctx.restore();
+}
+
+function timeColor(fraction: number): string {
+  if (fraction < TIME_LOW) return PALETTE.timeLow;
+  return fraction < TIME_MEDIUM ? PALETTE.timeMedium : PALETTE.timeHigh;
+}
+
+/** Usa coordenadas del mundo. `fraction` es el tiempo restante, de 0 a 1. */
+export function drawTimeBar(
+  ctx: CanvasRenderingContext2D,
+  fraction: number,
+): void {
+  const { textX, x, y, w, h } = TIME_BAR;
+  ctx.fillStyle = PALETTE.text;
+  ctx.font = "bold 18px monospace";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("TIEMPO", textX, y + h / 2);
+
+  // Hueco de la barra, para ver cuánto se ha gastado.
+  ctx.save();
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = PALETTE.laneLine;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+
+  ctx.fillStyle = timeColor(fraction);
+  ctx.fillRect(x, y, w * fraction, h);
 }
