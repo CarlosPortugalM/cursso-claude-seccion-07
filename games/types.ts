@@ -45,6 +45,10 @@ export interface GameEngine {
   end(): void;
   /** Reinicia la partida y vuelve a "ready". */
   restart(): void;
+  /** Equivale a pulsar la tecla `code`. No hace nada en "over". */
+  press(code: string): void;
+  /** Equivale a soltarla. Sin pulsación previa no hace nada. */
+  release(code: string): void;
 }
 
 export type CreateEngine = (callbacks: EngineCallbacks) => GameEngine;

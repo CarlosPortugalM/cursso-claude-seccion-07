@@ -397,36 +397,44 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     if (phase === "over" || isTyping(event.target)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (SCROLL_KEYS.includes(event.code)) event.preventDefault();
-    if (event.repeat) return;
+    if (!event.repeat) press(event.code);
+  }
 
-    if (event.code === "KeyP" || event.code === "Escape") {
+  function press(code: string): void {
+    if (phase === "over") return;
+
+    if (code === "KeyP" || code === "Escape") {
       if (phase === "playing") pause();
       else resume();
       return;
     }
-    if (event.code === "KeyM") {
+    if (code === "KeyM") {
       sound.toggleMuted();
       // En pausa no se dibuja: se pide una imagen con el cambio.
       needsRedraw = true;
       return;
     }
-    if (event.code === "KeyK") {
+    if (code === "KeyK") {
       changeSkin(nextSkin(skin));
       return;
     }
     if (phase === "ready") {
-      if (event.code === "Space") start();
+      if (code === "Space") start();
       return;
     }
     if (phase !== "playing") return;
-    if (event.code === "Space") {
+    if (code === "Space") {
       act();
       emit();
-    } else heldKeys.add(event.code);
+    } else heldKeys.add(code);
   }
 
   function onKeyup(event: KeyboardEvent): void {
-    heldKeys.delete(event.code);
+    release(event.code);
+  }
+
+  function release(code: string): void {
+    heldKeys.delete(code);
   }
 
   function releaseInput(): void {
@@ -557,6 +565,8 @@ export const createBloqueBusterEngine: CreateEngine = (callbacks) => {
     resume,
     end,
     restart,
+    press,
+    release,
     appearance: {
       skins: SKINS,
       get: () => appearance,

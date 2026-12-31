@@ -729,29 +729,33 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     if (phase === "over" || isTyping(event.target)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (SCROLL_KEYS.includes(event.code)) event.preventDefault();
-    if (event.repeat) return;
+    if (!event.repeat) press(event.code);
+  }
 
-    if (event.code === "KeyP" || event.code === "Escape") {
+  function press(code: string): void {
+    if (phase === "over") return;
+
+    if (code === "KeyP" || code === "Escape") {
       if (phase === "playing") pause();
       else resume();
       return;
     }
-    if (event.code === "KeyK") {
+    if (code === "KeyK") {
       changeSkin();
       return;
     }
-    if (event.code === "KeyM") {
+    if (code === "KeyM") {
       sound.toggleMuted();
       // En pausa no se dibuja: se pide una imagen con el cambio.
       needsRedraw = true;
       return;
     }
     if (phase === "ready") {
-      if (event.code === "Space") start();
+      if (code === "Space") start();
       return;
     }
     if (phase === "playing") {
-      onGameKey(event.code);
+      onGameKey(code);
       emit();
     }
   }
@@ -801,9 +805,13 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
   }
 
   function onKeyup(event: KeyboardEvent): void {
-    if (event.code === "ArrowLeft") releaseSide(-1);
-    else if (event.code === "ArrowRight") releaseSide(1);
-    else if (event.code === "ArrowDown") downHeld = false;
+    release(event.code);
+  }
+
+  function release(code: string): void {
+    if (code === "ArrowLeft") releaseSide(-1);
+    else if (code === "ArrowRight") releaseSide(1);
+    else if (code === "ArrowDown") downHeld = false;
   }
 
   function onVisibilityChange(): void {
@@ -893,5 +901,5 @@ export const createCaidaEngine: CreateEngine = (callbacks) => {
     if (canvas) rafId = requestAnimationFrame(loop);
   }
 
-  return { attach, detach, pause, resume, end, restart };
+  return { attach, detach, pause, resume, end, restart, press, release };
 };

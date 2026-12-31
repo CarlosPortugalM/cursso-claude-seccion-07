@@ -588,27 +588,34 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     if (phase === "over" || isTyping(event.target)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (SCROLL_KEYS.includes(event.code)) event.preventDefault();
-    if (event.repeat) return;
+    if (!event.repeat) press(event.code);
+  }
 
-    if (event.code === "KeyP" || event.code === "Escape") {
+  function press(code: string): void {
+    if (phase === "over") return;
+
+    if (code === "KeyP" || code === "Escape") {
       if (phase === "playing") pause();
       else resume();
       return;
     }
-    if (event.code === "KeyK") {
+    if (code === "KeyK") {
       changeSkin(nextSkin(skin));
       return;
     }
     if (phase === "ready") {
-      if (event.code === "Space") start();
-      else if (event.code === "ArrowLeft") changeStyle(-1);
-      else if (event.code === "ArrowRight") changeStyle(1);
+      if (code === "Space") start();
+      else if (code === "ArrowLeft") changeStyle(-1);
+      else if (code === "ArrowRight") changeStyle(1);
       return;
     }
-    const turn = TURN_KEYS[event.code];
+    const turn = TURN_KEYS[code];
     if (phase === "playing" && !bitten && turn)
       turns = queueTurn(turns, direction, turn);
   }
+
+  // Los giros son de un solo golpe: no hay nada que soltar.
+  function release(): void {}
 
   function onVisibilityChange(): void {
     if (document.hidden) pause();
@@ -705,6 +712,8 @@ export const createSerpentinaEngine: CreateEngine = (callbacks) => {
     resume,
     end,
     restart,
+    press,
+    release,
     appearance: {
       skins: SKINS,
       get: () => appearance,

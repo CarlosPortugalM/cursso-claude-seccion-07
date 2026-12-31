@@ -433,54 +433,55 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
       event.preventDefault();
     }
 
-    // 5. KeyP o Escape sin event.repeat: "playing" -> pause(); "paused" -> resume()
-    if ((event.code === "KeyP" || event.code === "Escape") && !event.repeat) {
-      if (phase === "playing") {
-        pause();
-      } else if (phase === "paused") {
-        resume();
-      }
+    // Solo las flechas atienden la repetición: si se mantienen al reanudar,
+    // vuelven a contar como pulsadas.
+    if (event.repeat && !event.code.startsWith("Arrow")) return;
+    press(event.code);
+  }
+
+  function press(code: string): void {
+    if (phase === "over") return;
+
+    // KeyP o Escape: "playing" -> pause(); "paused" -> resume()
+    if (code === "KeyP" || code === "Escape") {
+      if (phase === "playing") pause();
+      else resume();
       return;
     }
 
-    // KeyK sin event.repeat: siguiente skin, sin cambiar de fase
-    if (event.code === "KeyK") {
-      if (!event.repeat) changeSkin(nextSkin(skin));
+    // KeyK: siguiente skin, sin cambiar de fase
+    if (code === "KeyK") {
+      changeSkin(nextSkin(skin));
       return;
     }
 
-    // 6. Space sin event.repeat: "ready" -> phase "playing", lastTime = null, emit, y NO dispara;
-    //    "playing" -> shootRequested = true; "paused" -> nada. return.
-    if (event.code === "Space" && !event.repeat) {
+    // Space: "ready" -> empieza y NO dispara; "playing" -> dispara; "paused" -> nada
+    if (code === "Space") {
       if (phase === "ready") {
         phase = "playing";
         lastTime = null;
         emit();
-        // NO dispara (no hacer shootRequested = true)
-        return;
-      }
-      if (phase === "playing") {
+      } else if (phase === "playing") {
         shootRequested = true;
-        return;
       }
-      // "paused" -> nada
       return;
     }
 
-    // 7. Flechas: añadir a keys solo si phase es "playing"
+    // Flechas: solo cuentan como pulsadas si phase es "playing"
     if (
-      ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(
-        event.code,
-      ) &&
+      ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(code) &&
       phase === "playing"
     ) {
-      keys.add(event.code);
+      keys.add(code);
     }
   }
 
   function onKeyup(event: KeyboardEvent): void {
-    // Borrar el código de keys
-    keys.delete(event.code);
+    release(event.code);
+  }
+
+  function release(code: string): void {
+    keys.delete(code);
   }
 
   function onVisibilityChange(): void {
@@ -619,6 +620,8 @@ export const createRocasEngine: CreateEngine = (callbacks) => {
     resume,
     end,
     restart,
+    press,
+    release,
     appearance: {
       skins: SKINS,
       get: () => appearance,
