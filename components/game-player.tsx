@@ -48,6 +48,30 @@ function runReducer(run: Run, action: RunAction): Run {
   }
 }
 
+/**
+ * El teclado del móvil tapa la página sin cambiar su alto. Ajusta el fondo del
+ * modal a lo que queda visible, para que el campo del nombre no quede debajo.
+ */
+function fitToVisibleArea(backdrop: HTMLDivElement): (() => void) | void {
+  const visible = window.visualViewport;
+  if (!visible || !window.matchMedia("(pointer: coarse)").matches) return;
+  const fit = () => {
+    backdrop.style.top = `${visible.offsetTop}px`;
+    backdrop.style.height = `${visible.height}px`;
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && backdrop.contains(field)) {
+      field.scrollIntoView({ block: "nearest" });
+    }
+  };
+  fit();
+  visible.addEventListener("resize", fit);
+  visible.addEventListener("scroll", fit);
+  return () => {
+    visible.removeEventListener("resize", fit);
+    visible.removeEventListener("scroll", fit);
+  };
+}
+
 export function GamePlayer({ game }: { game: Game }) {
   const user = useUser();
   const [run, dispatch] = useReducer(runReducer, INITIAL_RUN);
@@ -368,7 +392,7 @@ export function GamePlayer({ game }: { game: Game }) {
       </div>
 
       {over && (
-        <div className="modal-bd">
+        <div className="modal-bd" ref={fitToVisibleArea}>
           <div
             className="modal"
             role="dialog"

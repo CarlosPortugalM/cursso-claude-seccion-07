@@ -866,6 +866,10 @@
   font-family: var(--mono);
 }
 .modal .input-row input:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,245,255,0.35); }
+@media (max-width: 479.98px) {
+  .modal .input-row { flex-direction: column; }
+  .modal .input-row input { flex: none; }
+}
 .modal .actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 .toast-saved {
   font-family: var(--pixel);
@@ -1608,6 +1612,26 @@
     white-space: nowrap;
   }
   .touch-panel .look-option[aria-pressed="true"] { background: var(--print); color: #fff; }
+
+  /* Modal: dentro de lo visible, y con desplazamiento propio si no cabe.
+     `fitToVisibleArea` ajusta `top` y `height` cuando se abre el teclado. */
+  .av-player .modal-bd { bottom: auto; height: 100dvh; box-sizing: border-box; padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)); }
+  .av-player .modal {
+    box-sizing: border-box;
+    width: min(480px, 100%);
+    max-height: 100%;
+    padding: 22px 18px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    color: var(--ink);
+    outline: 1px dashed rgba(255,0,110,0.4);
+    outline-offset: -5px;
+  }
+  .av-player .modal::before { display: none; }
+  /* 16px evita el zoom de iOS. La carcasa anula la selección: aquí se escribe. */
+  .av-player .modal .input-row input { min-width: 0; font-size: 16px; user-select: text; -webkit-user-select: text; }
+  .av-player .modal .btn { min-height: 44px; }
 
   /* Cruceta: cinco celdas unidas. Lo que mide cada una depende del hueco. */
   .dpad {
