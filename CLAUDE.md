@@ -10,7 +10,8 @@ Arcade Vault: plataforma para jugar online y competir por la mayor cantidad de p
 
 Estado actual:
 
-- **Juegos con motor real y leaderboard:** `rocas`, `caida`, `bloque-buster` y `serpentina` y más (revisa `references/implemented-games.md` para ver la lista completa de los juegos implementados.)
+- **Juegos con motor real y leaderboard:** `rocas`, `caida`, `bloque-buster`, `serpentina` y `ranaria` (lista en `references/implemented-games.md`). Todos tienen skins y controles táctiles.
+- **Juegos simulados:** `gloton`, `invasores` y `duelo-pixel` están en el catálogo sin motor; su puntuación no se guarda.
 - **Catálogo y puntuaciones** en Supabase, con rankings reales en el Salón, el detalle, la biblioteca y la landing.
 - **Contacto** en `/about`, con envío de correo real mediante Resend.
 - **Autenticación: sigue siendo mock.** `/acceso` solo guarda un nombre en `localStorage` (`av_user`, `lib/user.ts`). Los clientes de sesión de Supabase ya existen, pero la UI no los usa. Las puntuaciones se guardan con un nombre sin verificar.
@@ -25,17 +26,17 @@ npx skills@latest add Klerith/fernando-skills
 
 Los specs están en `specs/NN-slug.md` y explican el porqué de cada decisión: consulta el correspondiente antes de cambiar una funcionalidad. `/spec-impl` solo implementa specs en estado `Aprobado`, en una rama `spec-NN-slug`. No hace commits por su cuenta (`specs/.spec-config.yml`).
 
-Para decidir qué juego añadir se usa el agente `@game-planner` (`.claude/agents/game-planner.md`), que registra sus sugerencias y el veredicto de cada una en `references/game-suggerstions.md`.
-
-Para explorar ideas sobre un tema se usa `@game-jam` (`.claude/agents/game-jam.md`): lanza tres `game-jam-designer` en paralelo, que dejan tres specs en `specs/game-jam/<game-id>.md`, sin número. El que elija el usuario se copia a `specs/` como `Borrador`, ya numerado.
-
-Para añadir un juego, o dar motor a uno simulado, se usa `/spec-juego` (`.claude/skills/spec-juego/`) en lugar de `/spec`: redacta el spec del motor, el catálogo y el leaderboard. Después se implementa con `/spec-impl-game` (`.claude/skills/spec-impl-game/`): hace lo mismo que `/spec-impl` y, al terminar, lanza `@skin-designer` y luego `@mobile-porter`, uno detrás de otro.
-
-Para configurar y validar las skins de un juego se usa `@skin-designer` (`.claude/agents/skin-designer.md`), indicándole cuál: trabaja en uno por encargo y registra el estado en `references/game-with-themes.md`. Cada juego con motor debe tener al menos `clasico` (por defecto), `neon` y `retro`, legibles en modo oscuro y claro. Edita el motor directamente, sin spec.
-
-Para revisar y corregir la versión móvil, tanto las páginas como el Reproductor táctil, se usa `@mobile-porter` (`.claude/agents/mobile-porter.md`). Su referencia es el spec 10. Se le puede indicar una pantalla o un juego; si no, revisa toda la plataforma.
+Para añadir un juego, o dar motor a uno simulado, se usa `/spec-juego` en lugar de `/spec`, y después `/spec-impl-game` en lugar de `/spec-impl`: al terminar lanza `@skin-designer` y luego `@mobile-porter`.
 
 `references/` contiene las plantillas y los juegos originales que se portan. Es material de consulta: no se importa desde la app, y los `CLAUDE.md` que incluye no aplican a este proyecto.
+
+### Agentes (`.claude/agents/`)
+
+- `@game-planner`: decide qué juego añadir y lo registra en `references/game-suggerstions.md`.
+- `@game-jam`: propone tres juegos sobre un tema en `specs/game-jam/`, mediante `game-jam-designer` (no se usa directamente).
+- `@skin-designer`: crea y valida las skins de un juego; estado en `references/game-with-themes.md`.
+- `@mobile-porter`: revisa y corrige la versión móvil (spec 10).
+- `@opencode-nemotron`: delega código a opencode con Nemotron, solo si el usuario lo pide.
 
 ## Comandos
 
@@ -96,6 +97,8 @@ Los helpers de tipos de rutas (`LayoutProps<"/">`, `PageProps<...>`) son globale
 - `games/use-game-engine.ts` conecta el motor al canvas. Con `<Activity>`, `attach()` y `detach()` se llaman varias veces sobre la misma partida y deben ser idempotentes.
 - El mundo lógico es de 800×600. React pinta el HUD, la pausa y el fin de partida; el canvas, solo el juego.
 - Todo juego se juega también en móvil: declara sus botones en `meta.touch` (`games/registry.ts`) y el Reproductor los pinta. El motor recibe las pulsaciones por `press()` y `release()`, igual que el teclado.
+- Todo juego tiene al menos las skins `clasico` (por defecto), `neon` y `retro`, legibles en modo oscuro y claro.
+- Durante la partida, fuera del canvas solo se animan `transform` y `opacity`. El Reproductor pone `data-player-open` en `<html>` para detener el fondo de la web (spec 12).
 - Las imágenes y los sonidos van en `public/games/<id>/`.
 - El nombre comercial del juego original no aparece en nada que vea el jugador.
 
