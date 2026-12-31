@@ -148,6 +148,7 @@ export function createSound() {
   // Todas las notas pasan por aquí: silenciar corta también las que suenan.
   let master: GainNode | null = null;
   let muted = false;
+  const mutedListeners = new Set<() => void>();
 
   /** Crea o reanuda el contexto. Se llama tras una tecla o un clic. */
   function resume(): void {
@@ -179,6 +180,12 @@ export function createSound() {
   function toggleMuted(): void {
     muted = !muted;
     if (master) master.gain.value = muted ? 0 : 1;
+    mutedListeners.forEach((listener) => listener());
+  }
+
+  function onMutedChange(listener: () => void): () => void {
+    mutedListeners.add(listener);
+    return () => mutedListeners.delete(listener);
   }
 
   function play(tones: readonly Tone[]): void {
@@ -219,6 +226,7 @@ export function createSound() {
     suspend,
     close,
     toggleMuted,
+    onMutedChange,
     isMuted: (): boolean => muted,
     playClear(clear: Clear): void {
       play(clearTones(clear));

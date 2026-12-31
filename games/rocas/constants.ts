@@ -15,9 +15,6 @@ export const TRIPLE_SPREAD = 0.2;
 export const PICKUP_TTL_MIN = 5;
 export const PICKUP_TTL_MAX = 10;
 
-// Glow factor para sombra
-export const GLOW = 8;
-
 // Nave, balas, partículas y power-up
 export const BULLET_SPEED = 520;
 export const BULLET_TTL = 1.1;
@@ -42,18 +39,3 @@ export const PARTICLE_LIFE_MAX = 1.1;
 export const POWERUP_SPEED = 40;
 export const POWERUP_RADIUS = 11;
 export const POWERUP_SPIN = 1.5;
-
-// ── Paleta (iguales a los tokens de app/globals.css) ────────────────────────
-/**
- * Colores exactos de los tokens de `app/globals.css`.
- * El canvas no lee variables CSS, por eso usamos valores hex directos.
- */
-export const PALETTE = {
-  background: "#000",
-  ship: "#00f5ff",
-  flame: "#ff006e",
-  asteroid: "#f5ff00",
-  bullet: "#e6e9ff",
-  powerUp: "#00ff88",
-  particle: "#f5ff00",
-} as const;

@@ -20,7 +20,8 @@ export const EYE_SIZE = 6;
 /** Distancia del centro de la cabeza a los ojos, hacia delante y a cada lado. */
 export const EYE_FORWARD = 10;
 export const EYE_SIDE = 9;
-export const BODY_ALPHA = 0.75;
+/** Grosor del contorno y del cuerpo hueco al morderse. */
+export const SEGMENT_LINE = 3;
 
 // ── Vidas ───────────────────────────────────────────────────────────────────
 export const START_LIVES = 3;
@@ -56,8 +57,8 @@ export const FRUIT_COUNT = 22;
 /** Radio del círculo que sustituye a la fruta si no hay imagen. */
 export const FALLBACK_RADIUS = 12;
 export const BONUS_FRAME = 2;
-
-export const GLOW = 8;
+/** Contorno que separa cualquier fruta del fondo. */
+export const FRUIT_OUTLINE = 2;
 
 // ── Selector de estilo ──────────────────────────────────────────────────────
 /** Franja que se dibuja sobre el tablero antes de empezar. */
@@ -74,21 +75,4 @@ export const SELECTOR = {
   fruitCount: 8,
   /** Tamaño de las frutas respecto al del tablero. */
   fruitScale: 1.5,
-} as const;
-
-// ── Paleta de colores ───────────────────────────────────────────────────────
-/**
- * Repite los hex de los tokens de `app/globals.css`, porque el canvas no lee
- * variables CSS.
- */
-export const PALETTE = {
-  background: "#0a0a0f",
-  grid: "rgba(0, 245, 255, 0.06)",
-  snake: "#00ff88",
-  eyes: "#0a0a0f",
-  bitten: "#ff006e",
-  bonusFrame: "#f5ff00",
-  text: "#ffffff",
-  fruit: "#ff006e",
-  bonusFruit: "#f5ff00",
 } as const;

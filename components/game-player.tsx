@@ -7,6 +7,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
 } from "react";
 import { saveScore } from "@/app/games/actions";
@@ -16,8 +17,12 @@ import {
   isValidPlayerName,
   normalizePlayerName,
 } from "@/lib/scores";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useUser } from "@/lib/user";
 import { getEngineMeta } from "@/games/registry";
+import { AppearancePicker } from "@/components/appearance-picker";
+import { TouchControls } from "@/components/touch-controls";
+import { TouchPanel } from "@/components/touch-panel";
 import { useGameEngine } from "@/games/use-game-engine";
 import type { EngineCallbacks, EngineState } from "@/games/types";
 
@@ -41,6 +46,30 @@ function runReducer(run: Run, action: RunAction): Run {
     case "reset":
       return INITIAL_RUN;
   }
+}
+
+/**
+ * El teclado del móvil tapa la página sin cambiar su alto. Ajusta el fondo del
+ * modal a lo que queda visible, para que el campo del nombre no quede debajo.
+ */
+function fitToVisibleArea(backdrop: HTMLDivElement): (() => void) | void {
+  const visible = window.visualViewport;
+  if (!visible || !window.matchMedia("(pointer: coarse)").matches) return;
+  const fit = () => {
+    backdrop.style.top = `${visible.offsetTop}px`;
+    backdrop.style.height = `${visible.height}px`;
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && backdrop.contains(field)) {
+      field.scrollIntoView({ block: "nearest" });
+    }
+  };
+  fit();
+  visible.addEventListener("resize", fit);
+  visible.addEventListener("scroll", fit);
+  return () => {
+    visible.removeEventListener("resize", fit);
+    visible.removeEventListener("scroll", fit);
+  };
 }
 
 export function GamePlayer({ game }: { game: Game }) {
@@ -86,6 +115,28 @@ export function GamePlayer({ game }: { game: Game }) {
   );
 
   const engine = useGameEngine(game.id, canvasRef, engineCallbacks);
+
+  const touch = useMediaQuery("(pointer: coarse)");
+  const portrait = useMediaQuery("(orientation: portrait)");
+  const narrowView = engineMeta?.touch.narrow;
+  const narrow = touch && portrait && narrowView !== undefined;
+
+  useEffect(() => {
+    engine?.setDisplay({ touch, narrow });
+  }, [engine, touch, narrow]);
+
+  // Al girar el dispositivo, los botones cambian de sitio: se pausa para que el
+  // jugador recoloque los dedos. Fuera de la partida, `pause()` no hace nada.
+  useEffect(() => {
+    if (!touch) return;
+    const orientation = window.matchMedia("(orientation: portrait)");
+    const onTurn = () => {
+      if (hasRealEngine) engine?.pause();
+      else setPaused(true);
+    };
+    orientation.addEventListener("change", onTurn);
+    return () => orientation.removeEventListener("change", onTurn);
+  }, [touch, engine, hasRealEngine]);
 
   // Simulación de SPEC 01 para los juegos sin motor registrado.
   useEffect(() => {
@@ -135,6 +186,8 @@ export function GamePlayer({ game }: { game: Game }) {
   const displayLives = hasRealEngine ? engineState.lives : run.lives;
   const displayLevel = hasRealEngine ? engineState.level : run.level;
   const isPaused = hasRealEngine ? engineState.phase === "paused" : paused;
+  const simulatedPhase = over ? "over" : paused ? "paused" : "playing";
+  const phase = hasRealEngine ? engineState.phase : simulatedPhase;
   const modalScore = hasRealEngine ? finalScore : run.score;
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
@@ -186,10 +239,20 @@ export function GamePlayer({ game }: { game: Game }) {
   };
 
   return (
-    <div className="av-player fade-in">
+    <div
+      className="av-player fade-in"
+      data-phase={phase}
+      style={
+        // La usa el CSS del modo táctil en vertical, ya antes de hidratar.
+        narrowView &&
+        ({
+          "--narrow-ratio": `${narrowView.w} / ${narrowView.h}`,
+        } as CSSProperties)
+      }
+    >
       <div className="player-hud">
-        <div className="flex flex-wrap gap-6">
-          <div className="hud-stat">
+        <div className="hud-stats">
+          <div className="hud-stat hud-name">
             <div className="l">Jugador</div>
             <div className="v" style={{ color: "var(--ink)" }}>
               {hudName}
@@ -237,7 +300,18 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
       </div>
 
+      {engineMeta?.skins && (
+        <div className="player-look">
+          {engine?.appearance && (
+            <AppearancePicker control={engine.appearance} />
+          )}
+        </div>
+      )}
+
       <div className="crt">
+        <div className="handheld-label" aria-hidden="true">
+          <span>{game.title}</span>
+        </div>
         <div className="crt-screen">
           {hasRealEngine ? (
             <canvas
@@ -258,10 +332,10 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="crt-content z-5 bg-black/60">
               <div>
                 <div className="pixel neon-cyan text-[26px]">{game.title}</div>
-                <div className="mono mt-3 text-[11px] tracking-[0.16em] text-ink-dim">
+                <div className="key-hint mono mt-3 text-[11px] tracking-[0.16em] text-ink-dim">
                   {engineMeta.controls}
                 </div>
-                <div className="pixel neon-yellow mt-4 text-[12px]">
+                <div className="key-hint pixel neon-yellow mt-4 text-[12px]">
                   PULSA ESPACIO PARA EMPEZAR
                 </div>
               </div>
@@ -271,7 +345,7 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="crt-content z-5 bg-black/60">
               <div>
                 <div className="pixel neon-yellow text-[22px]">EN PAUSA</div>
-                <div className="mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
+                <div className="key-hint mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
                   PULSA REANUDAR O P PARA CONTINUAR
                 </div>
               </div>
@@ -281,7 +355,7 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="crt-content z-5 bg-black/60">
               <div>
                 <div className="pixel neon-yellow text-[22px]">EN PAUSA</div>
-                <div className="mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
+                <div className="key-hint mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
                   PULSA REANUDAR PARA CONTINUAR
                 </div>
               </div>
@@ -295,8 +369,30 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
       </div>
 
+      {/* Solo se ven en modo táctil: ver "consola portátil" en globals.css. */}
+      <div className="handheld-brand" aria-hidden="true">
+        ARCADE VAULT
+      </div>
+      <div className="touch-zone">
+        {phase === "ready" || phase === "paused" ? (
+          <TouchPanel
+            phase={phase}
+            engine={engine}
+            readyOption={engineMeta?.touch.readyOption}
+            showCredit={narrow}
+            exitHref={`/games/${game.id}`}
+            onResume={togglePause}
+            onEnd={finish}
+          />
+        ) : (
+          engineMeta && (
+            <TouchControls buttons={engineMeta.touch.buttons} engine={engine} />
+          )
+        )}
+      </div>
+
       {over && (
-        <div className="modal-bd">
+        <div className="modal-bd" ref={fitToVisibleArea}>
           <div
             className="modal"
             role="dialog"

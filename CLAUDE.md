@@ -25,7 +25,13 @@ npx skills@latest add Klerith/fernando-skills
 
 Los specs están en `specs/NN-slug.md` y explican el porqué de cada decisión: consulta el correspondiente antes de cambiar una funcionalidad. `/spec-impl` solo implementa specs en estado `Aprobado`, en una rama `spec-NN-slug`. No hace commits por su cuenta (`specs/.spec-config.yml`).
 
+Para decidir qué juego añadir se usa el agente `@game-planner` (`.claude/agents/game-planner.md`), que registra sus sugerencias y el veredicto de cada una en `references/game-suggerstions.md`.
+
+Para explorar ideas sobre un tema se usa `@game-jam` (`.claude/agents/game-jam.md`): lanza tres `game-jam-designer` en paralelo, que dejan tres specs en `specs/game-jam/<game-id>.md`, sin número. El que elija el usuario se copia a `specs/` como `Borrador`, ya numerado.
+
 Para añadir un juego, o dar motor a uno simulado, se usa `/spec-juego` (`.claude/skills/spec-juego/`) en lugar de `/spec`: redacta el spec del motor, el catálogo y el leaderboard. Después se implementa con `/spec-impl`.
+
+Para configurar y validar las skins de un juego se usa `@skin-designer` (`.claude/agents/skin-designer.md`), indicándole cuál: trabaja en uno por encargo y registra el estado en `references/game-with-themes.md`. Cada juego con motor debe tener al menos `clasico` (por defecto), `neon` y `retro`, legibles en modo oscuro y claro. Edita el motor directamente, sin spec.
 
 `references/` contiene las plantillas y los juegos originales que se portan. Es material de consulta: no se importa desde la app, y los `CLAUDE.md` que incluye no aplican a este proyecto.
 
@@ -87,6 +93,7 @@ Los helpers de tipos de rutas (`LayoutProps<"/">`, `PageProps<...>`) son globale
 - `games/registry.ts` los registra con `import()` dinámico. Registrar un motor activa también el guardado y los rankings, mediante `hasEngine(id)`: el Reproductor no lleva casos especiales por id.
 - `games/use-game-engine.ts` conecta el motor al canvas. Con `<Activity>`, `attach()` y `detach()` se llaman varias veces sobre la misma partida y deben ser idempotentes.
 - El mundo lógico es de 800×600. React pinta el HUD, la pausa y el fin de partida; el canvas, solo el juego.
+- Todo juego se juega también en móvil: declara sus botones en `meta.touch` (`games/registry.ts`) y el Reproductor los pinta. El motor recibe las pulsaciones por `press()` y `release()`, igual que el teclado.
 - Las imágenes y los sonidos van en `public/games/<id>/`.
 - El nombre comercial del juego original no aparece en nada que vea el jugador.
 

@@ -18,6 +18,14 @@ export const RIGHT_X = 564;
 export const NEXT_CELLS = 4;
 export const NEXT_Y = 56;
 
+/**
+ * Parte del mundo que se ve en la vista estrecha: el tablero a la izquierda y
+ * un único panel a la derecha, que empieza en NARROW_X. El tamaño es también el
+ * de `touch.narrow` en el registro.
+ */
+export const NARROW_VIEW = { x: 252, y: 16, w: 464, h: 568 } as const;
+export const NARROW_X = 558;
+
 // ── Piezas ──────────────────────────────────────────────────────────────────
 /** Matrices por tipo de pieza. El índice 0 no se usa: es la celda vacía. */
 export const PIECES = [
@@ -109,11 +117,11 @@ export const PULSE_TIME = 0.9;
 export const POWERS = ["bomb", "ray", "tint", "gravity", "freeze"] as const;
 
 export const POWER_INFO = {
-  bomb: { name: "BOMBA", letter: "B", color: "#ff7700" },
-  ray: { name: "RAYO", letter: "R", color: "#f5ff00" },
-  tint: { name: "TINTE", letter: "T", color: "#ff006e" },
-  gravity: { name: "GRAVEDAD", letter: "G", color: "#d040ff" },
-  freeze: { name: "CONGELAR", letter: "C", color: "#00f5ff" },
+  bomb: { name: "BOMBA", letter: "B" },
+  ray: { name: "RAYO", letter: "R" },
+  tint: { name: "TINTE", letter: "T" },
+  gravity: { name: "GRAVEDAD", letter: "G" },
+  freeze: { name: "CONGELAR", letter: "C" },
 } as const;
 
 // ── Efectos ─────────────────────────────────────────────────────────────────
@@ -146,35 +154,3 @@ export const COMBO_SHAKE_BASE = 2;
 export const COMBO_SHAKE_STEP = 0.5;
 export const COMBO_SHAKE_MAX = 6;
 export const COMBO_SHAKE_TIME = 0.2;
-
-export const GLOW = 8;
-
-// ── Paleta ──────────────────────────────────────────────────────────────────
-/**
- * Repite los hex de los tokens de `app/globals.css`, porque el canvas no lee
- * variables CSS. El azul, el violeta, el naranja y la rejilla son propios del
- * juego. `pieces` se indexa por tipo de pieza; el 0 no se usa.
- */
-export const PALETTE = {
-  background: "#000",
-  grid: "#0d1420",
-  border: "#00f5ff",
-  label: "#8a8fb5",
-  value: "#e6e9ff",
-  flash: "#fff",
-  freeze: "#00f5ff",
-  // Rótulos
-  chain: "#ff7700",
-  combo: "#f5ff00",
-  clean: "#ff006e",
-  pieces: [
-    "",
-    "#00f5ff", // I
-    "#f5ff00", // O
-    "#d040ff", // T
-    "#00ff88", // S
-    "#ff006e", // Z
-    "#3d7bff", // J
-    "#ff7700", // L
-  ],
-} as const;

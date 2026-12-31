@@ -96,29 +96,3 @@ export const EXPLOSION_SPRITES = {
   green: { sx: 256, sy: 208, sw: 32, sh: 16 },
   gray: { sx: 256, sy: 176, sw: 32, sh: 16 },
 } as const;
-
-// ── Paleta de colores ───────────────────────────────────────────────────────
-/**
- * Repite los hex de los tokens de `app/globals.css`, porque el canvas no lee
- * variables CSS. El rojo, el violeta y el naranja son propios del juego.
- * `blocks`, `paddle` y `ball` solo se ven mientras no hay hoja de sprites.
- */
-export const PALETTE = {
-  background: "#000",
-  border: "#00f5ff",
-  label: "#8a8fb5",
-  value: "#e6e9ff",
-  notice: "#f5ff00",
-  veil: "rgba(0, 0, 0, 0.7)",
-  paddle: "#e6e9ff",
-  ball: "#e6e9ff",
-  blocks: {
-    red: "#ff4d5e",
-    yellow: "#f5ff00",
-    cyan: "#00f5ff",
-    magenta: "#d040ff",
-    hotpink: "#ff7700",
-    green: "#00ff88",
-    gray: "#8a8fb5",
-  },
-} as const;
