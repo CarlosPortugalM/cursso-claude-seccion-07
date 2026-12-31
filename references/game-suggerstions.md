@@ -13,7 +13,7 @@ Registro de lo que ha sugerido el agente `@game-planner`. Las entradas no se bor
 
 | Fecha | Juego | Id | Tipo | Categoría | Encaje (/30) | Estado |
 | ----- | ----- | -- | ---- | --------- | ------------ | ------ |
-| 2026-12-28 | RANARIA | `ranaria` | Frogger | ARCADE | 27 | Propuesta |
+| 2026-12-28 | RANARIA | `ranaria` | Frogger | ARCADE | 27 | Implementada |
 | 2026-12-28 | FUSIÓN | `fusion` | 2048 | PUZZLE | 26 | Propuesta |
 | 2026-12-28 | TRAMPOLÍN | `trampolin` | Doodle Jump | ARCADE | 26 | Propuesta |
 | 2026-12-28 | GLOTÓN | `gloton` | Pac-Man | ARCADE | 25 | Propuesta |
@@ -40,7 +40,7 @@ Registro de lo que ha sugerido el agente `@game-planner`. Las entradas no se bor
 
 - **Motivo:** aporta una mecánica que falta (cruzar carriles calculando el momento) con cuatro teclas y reglas baratas de implementar. Ya tiene textos y portada en el catálogo.
 - **Alternativas descartadas en esta ronda:** GLOTÓN (25): puntúa mejor, pero el laberinto y la IA de los cuatro fantasmas lo encarecen. INVASORES (23): barato, pero sería otro juego de disparos cercano a ROCAS.
-- **Veredicto del usuario:** pendiente.
+- **Veredicto del usuario:** aceptada; implementada con el spec 11 (2026-12-30).
 
 ### Ronda de 20 juegos (2026-12-28)
 
