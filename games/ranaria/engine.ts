@@ -1,6 +1,13 @@
 import type { CreateEngine, Display, EnginePhase, EngineState } from "../types";
 import { H, MAP_X, NARROW_VIEW, PALETTE, START_LIVES, W } from "./constants";
-import { clipToMap, drawMap } from "./entities";
+import {
+  clipToMap,
+  drawLanes,
+  drawMap,
+  initialOffsets,
+  moveLanes,
+  speedFactor,
+} from "./entities";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -33,6 +40,10 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   let score = 0;
   let lives = START_LIVES;
   let level = 1;
+  /** Desfase de cada carril, en el orden de `LANES`. */
+  let offsets = initialOffsets();
+  /** Segundos de juego del ciclo de inmersión de las tortugas. */
+  let diveClock = 0;
   let lastEmitted = INITIAL_STATE;
 
   // Canvas
@@ -40,6 +51,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   let ctx: CanvasRenderingContext2D | null = null;
   let dprQuery: MediaQueryList | null = null;
   let rafId: number | null = null;
+  let lastTime: number | null = null;
   let display: Display = { touch: false, narrow: false };
   let needsRedraw = false;
 
@@ -47,6 +59,8 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     score = 0;
     lives = START_LIVES;
     level = 1;
+    offsets = initialOffsets();
+    diveClock = 0;
   }
 
   function emit(): void {
@@ -63,6 +77,14 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     callbacks.onState(state);
   }
 
+  // ── Reglas ────────────────────────────────────────────────────────────────
+
+  function update(dt: number): void {
+    if (phase !== "playing") return;
+    offsets = moveLanes(offsets, dt, speedFactor(level));
+    diveClock += dt;
+  }
+
   // ── Dibujo ────────────────────────────────────────────────────────────────
 
   function draw(ctx: CanvasRenderingContext2D): void {
@@ -73,6 +95,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     ctx.translate(MAP_X, 0);
     clipToMap(ctx);
     drawMap(ctx);
+    drawLanes(ctx, offsets, diveClock);
     ctx.restore();
   }
 
@@ -80,6 +103,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
 
   function start(): void {
     phase = "playing";
+    lastTime = null;
     emit();
   }
 
@@ -92,6 +116,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   function resume(): void {
     if (phase !== "paused") return;
     phase = "playing";
+    lastTime = null;
     emit();
   }
 
@@ -184,6 +209,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     document.addEventListener("visibilitychange", onVisibilityChange);
     watchDpr();
 
+    lastTime = null;
     rafId = requestAnimationFrame(loop);
   }
 
@@ -202,7 +228,12 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     ctx = null;
   }
 
-  function loop(): void {
+  function loop(time: number): void {
+    const dt = lastTime === null ? 0 : Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+
+    update(dt);
+
     // En pausa la imagen queda congelada, salvo que se pida un dibujo.
     if (ctx && (phase !== "paused" || needsRedraw)) {
       draw(ctx);

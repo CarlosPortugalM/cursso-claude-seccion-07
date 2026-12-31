@@ -49,6 +49,8 @@ export const DIVE_CYCLE = 4.5;
 export const DIVE_VISIBLE = 3;
 /** Segundos finales de la parte visible en los que el grupo parpadea. */
 export const DIVE_WARNING = 0.6;
+/** Segundos que dura cada fase del parpadeo. */
+export const DIVE_BLINK_STEP = 0.1;
 
 // ── Vidas, esperas y nivel ──────────────────────────────────────────────────
 export const START_LIVES = 3;
@@ -177,6 +179,12 @@ export const LANES: readonly Readonly<Lane>[] = [
   },
 ];
 
+// ── Dibujo ──────────────────────────────────────────────────────────────────
+export const VEHICLE_H = 28;
+export const LOG_H = 30;
+export const SHELL_SIZE = 30;
+export const GLOW = 8;
+
 // ── Colores ─────────────────────────────────────────────────────────────────
 // Repite los tokens de `app/globals.css`: el canvas no lee variables CSS.
 export const PALETTE = {
@@ -193,6 +201,7 @@ export const PALETTE = {
   carYellow: "#f5ff00",
   carCyan: "#00f5ff",
   truck: "#d040ff",
+  wheel: "#8a8fb5",
   log: "#ff7700",
   turtle: "#00f5ff",
   lily: "#00ff88",

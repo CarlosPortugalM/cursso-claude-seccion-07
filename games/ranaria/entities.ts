@@ -3,12 +3,17 @@ import {
   BAYS,
   CELL,
   COLS,
+  DIVE_BLINK_STEP,
   DIVE_CYCLE,
   DIVE_VISIBLE,
   DIVE_WARNING,
   FROG_HALF,
+  GLOW,
   GOAL_ROW,
   H,
+  LANE_OFFSET,
+  LANES,
+  LOG_H,
   MAP_H,
   MAP_W,
   MAX_SPEED_FACTOR,
@@ -19,10 +24,12 @@ import {
   RIVER_TOP,
   ROAD_BOTTOM,
   ROAD_TOP,
+  SHELL_SIZE,
   SPEED_STEP,
   START_ROW,
   START_TIME,
   SUPPORT_MARGIN,
+  VEHICLE_H,
 } from "./constants";
 
 // ── Tipos ───────────────────────────────────────────────────────────────────
@@ -66,11 +73,31 @@ export function itemLeft(lane: Lane, offset: number, index: number): number {
   return mod(offset + index * lane.spacing, laneTravel(lane)) - lane.length;
 }
 
+/** Desfases al empezar la partida, en el orden de `LANES`. */
+export function initialOffsets(): number[] {
+  return LANES.map((lane) => lane.row * LANE_OFFSET);
+}
+
+/** Desfases tras `dt` segundos, con las velocidades multiplicadas por `factor`. */
+export function moveLanes(
+  offsets: readonly number[],
+  dt: number,
+  factor: number,
+): number[] {
+  return LANES.map((lane, i) =>
+    mod(offsets[i] + lane.dir * lane.speed * factor * dt, laneTravel(lane)),
+  );
+}
+
 // ── Tortugas ────────────────────────────────────────────────────────────────
 
-/** `clock`: segundos de juego del ciclo, comunes a todos los grupos. */
+/** Segundos del grupo dentro de su ciclo. `clock` es común a todos los grupos. */
+function diveTime(lane: Lane, clock: number, index: number): number {
+  return mod(clock + (index * DIVE_CYCLE) / lane.count, DIVE_CYCLE);
+}
+
 export function diveState(lane: Lane, clock: number, index: number): DiveState {
-  const time = mod(clock + (index * DIVE_CYCLE) / lane.count, DIVE_CYCLE);
+  const time = diveTime(lane, clock, index);
   if (time >= DIVE_VISIBLE) return "submerged";
   return time >= DIVE_VISIBLE - DIVE_WARNING ? "warning" : "visible";
 }
@@ -203,4 +230,119 @@ export function clipToMap(ctx: CanvasRenderingContext2D): void {
   ctx.beginPath();
   ctx.rect(0, 0, MAP_W, MAP_H);
   ctx.clip();
+}
+
+function vehicleColor(lane: Lane): string {
+  if (lane.kind === "truck") return PALETTE.truck;
+  if (lane.row === 9) return PALETTE.carCyan;
+  return lane.row === 11 ? PALETTE.carYellow : PALETTE.carMagenta;
+}
+
+function drawVehicle(
+  ctx: CanvasRenderingContext2D,
+  lane: Lane,
+  left: number,
+): void {
+  const { dir, length, row } = lane;
+  const top = row * CELL + (CELL - VEHICLE_H) / 2;
+  const front = dir === 1 ? left + length : left;
+  /** Rectángulo a `from` px del morro hacia atrás. */
+  const fromFront = (from: number, w: number, y: number, h: number) =>
+    ctx.fillRect(dir === 1 ? front - from - w : front + from, y, w, h);
+
+  // Ruedas: asoman 3 px por arriba y por abajo.
+  ctx.fillStyle = PALETTE.wheel;
+  for (const from of [6, length - 14]) {
+    fromFront(from, 8, top - 3, VEHICLE_H + 6);
+  }
+
+  const color = vehicleColor(lane);
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = GLOW;
+  ctx.fillRect(left + 1, top, length - 2, VEHICLE_H);
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = PALETTE.background;
+  fromFront(9, 6, top + 4, VEHICLE_H - 8); // parabrisas
+  // Separación entre la cabina y la caja del camión, o luna trasera del coche.
+  if (lane.kind === "truck") fromFront(28, 4, top, VEHICLE_H);
+  else fromFront(length - 9, 4, top + 5, VEHICLE_H - 10);
+}
+
+function drawLog(
+  ctx: CanvasRenderingContext2D,
+  lane: Lane,
+  left: number,
+): void {
+  const top = lane.row * CELL + (CELL - LOG_H) / 2;
+  ctx.fillStyle = PALETTE.log;
+  ctx.fillRect(left, top, lane.length, LOG_H);
+
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = PALETTE.background;
+  // Vetas alternas y el corte del extremo derecho.
+  for (let x = 10; x + 26 < lane.length; x += 36) {
+    ctx.fillRect(left + x, top + 7, 22, 2);
+    ctx.fillRect(left + x + 8, top + 14, 22, 2);
+    ctx.fillRect(left + x, top + 21, 22, 2);
+  }
+  ctx.fillRect(left + lane.length - 5, top, 2, LOG_H);
+  ctx.restore();
+}
+
+function drawTurtles(
+  ctx: CanvasRenderingContext2D,
+  lane: Lane,
+  left: number,
+  clock: number,
+  index: number,
+): void {
+  const state = diveState(lane, clock, index);
+  const y = (lane.row + 0.5) * CELL;
+  const blink = Math.floor(diveTime(lane, clock, index) / DIVE_BLINK_STEP) % 2;
+
+  ctx.save();
+  if (state === "submerged") ctx.globalAlpha = 0.25;
+  else if (state === "warning" && blink === 1) ctx.globalAlpha = 0.45;
+  ctx.fillStyle = PALETTE.turtle;
+  ctx.strokeStyle = PALETTE.turtle;
+  ctx.lineWidth = 2;
+  for (let x = left + CELL / 2; x < left + lane.length; x += CELL) {
+    ctx.beginPath();
+    if (state === "submerged") {
+      ctx.arc(x, y, SHELL_SIZE / 2 - 1, 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
+    ctx.arc(x, y, SHELL_SIZE / 2, 0, Math.PI * 2);
+    ctx.fill();
+    // Cabeza, hacia donde nada.
+    ctx.fillRect(x + lane.dir * 16 - 3, y - 3, 6, 6);
+    ctx.beginPath();
+    ctx.arc(x, y, SHELL_SIZE / 4, 0, Math.PI * 2);
+    ctx.save();
+    ctx.strokeStyle = PALETTE.water;
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** Todos los elementos de los carriles. `offsets` sigue el orden de `LANES`. */
+export function drawLanes(
+  ctx: CanvasRenderingContext2D,
+  offsets: readonly number[],
+  clock: number,
+): void {
+  LANES.forEach((lane, laneIndex) => {
+    for (let i = 0; i < lane.count; i++) {
+      const left = itemLeft(lane, offsets[laneIndex], i);
+      if (left >= MAP_W) continue;
+      if (lane.kind === "log") drawLog(ctx, lane, left);
+      else if (lane.kind === "turtle") drawTurtles(ctx, lane, left, clock, i);
+      else drawVehicle(ctx, lane, left);
+    }
+  });
 }
