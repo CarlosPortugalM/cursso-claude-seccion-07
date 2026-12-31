@@ -185,6 +185,8 @@ Mediciones automáticas del 2026-12-30, a 1728×1117 y densidad 2, con partidas 
 - Los tirones tampoco se reprodujeron aquí, así que estas filas no sustituyen a las del Chrome y el móvil del usuario.
 - Si la partida terminaba, el script la reiniciaba: 1 vez en BLOQUE BUSTER y 4 en RANARIA, en cada modo.
 
+Cambio de orden acordado con el usuario el 2026-12-31: las filas "Pendiente" se miden después de los pasos 2 y 3, no antes. Para medir el "antes", se ejecuta `document.documentElement.removeAttribute("data-player-open")` en la consola del Reproductor, que recupera el fondo animado hasta recargar o salir. Así, el antes y el después se miden en la misma sesión.
+
 ## Decisiones
 
 Del usuario:
