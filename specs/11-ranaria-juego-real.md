@@ -1,6 +1,6 @@
 # SPEC 11 — RANARIA: autopista y río con leaderboard
 
-> **Estado:** Borrador.
+> **Estado:** Aprobado.
 > **Depende de:** SPEC 05, SPEC 06, SPEC 10
 > **Fecha:** 2026-12-30
 > **Objetivo:** Crear el motor de RANARIA, una rana que cruza una autopista y un río hasta cinco nenúfares, para jugarlo en `/games/ranaria/play` y competir en su ranking real.
