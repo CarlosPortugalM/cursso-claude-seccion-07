@@ -21,6 +21,7 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { useUser } from "@/lib/user";
 import { getEngineMeta } from "@/games/registry";
 import { AppearancePicker } from "@/components/appearance-picker";
+import { TouchControls } from "@/components/touch-controls";
 import { useGameEngine } from "@/games/use-game-engine";
 import type { EngineCallbacks, EngineState } from "@/games/types";
 
@@ -334,7 +335,11 @@ export function GamePlayer({ game }: { game: Game }) {
       <div className="handheld-brand" aria-hidden="true">
         ARCADE VAULT
       </div>
-      <div className="touch-zone" />
+      <div className="touch-zone">
+        {engineMeta && (
+          <TouchControls buttons={engineMeta.touch.buttons} engine={engine} />
+        )}
+      </div>
 
       {over && (
         <div className="modal-bd">
