@@ -148,16 +148,16 @@ Se completa en los pasos 1 y 4.
 
 | Juego         | Equipo y navegador                | Modo  | `p95` antes | `p95` después | ¿Cumple? |
 | ------------- | --------------------------------- | ----- | ----------- | ------------- | -------- |
-| ROCAS         | Mac M1, Chromium 158 automatizado | dev   | 10,7 ms     |               |          |
-| CAÍDA         | Mac M1, Chromium 158 automatizado | dev   | 10,7 ms     |               |          |
-| BLOQUE BUSTER | Mac M1, Chromium 158 automatizado | dev   | 11,0 ms     |               |          |
-| SERPENTINA    | Mac M1, Chromium 158 automatizado | dev   | 11,0 ms     |               |          |
-| RANARIA       | Mac M1, Chromium 158 automatizado | dev   | 11,3 ms     |               |          |
-| ROCAS         | Mac M1, Chromium 158 automatizado | build | 11,3 ms     |               |          |
-| CAÍDA         | Mac M1, Chromium 158 automatizado | build | 11,6 ms     |               |          |
-| BLOQUE BUSTER | Mac M1, Chromium 158 automatizado | build | 11,6 ms     |               |          |
-| SERPENTINA    | Mac M1, Chromium 158 automatizado | build | 11,3 ms     |               |          |
-| RANARIA       | Mac M1, Chromium 158 automatizado | build | 11,4 ms     |               |          |
+| ROCAS         | Mac M1, Chromium 158 automatizado | dev   | 10,7 ms     | 11,6 ms       | Sí       |
+| CAÍDA         | Mac M1, Chromium 158 automatizado | dev   | 10,7 ms     | 12,0 ms       | Sí       |
+| BLOQUE BUSTER | Mac M1, Chromium 158 automatizado | dev   | 11,0 ms     | 11,1 ms       | Sí       |
+| SERPENTINA    | Mac M1, Chromium 158 automatizado | dev   | 11,0 ms     | 10,9 ms       | Sí       |
+| RANARIA       | Mac M1, Chromium 158 automatizado | dev   | 11,3 ms     | 11,0 ms       | Sí       |
+| ROCAS         | Mac M1, Chromium 158 automatizado | build | 11,3 ms     | 11,0 ms       | Sí       |
+| CAÍDA         | Mac M1, Chromium 158 automatizado | build | 11,6 ms     | 11,0 ms       | Sí       |
+| BLOQUE BUSTER | Mac M1, Chromium 158 automatizado | build | 11,6 ms     | 11,0 ms       | Sí       |
+| SERPENTINA    | Mac M1, Chromium 158 automatizado | build | 11,3 ms     | 11,0 ms       | Sí       |
+| RANARIA       | Mac M1, Chromium 158 automatizado | build | 11,4 ms     | 11,0 ms       | Sí       |
 | ROCAS         | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
 | CAÍDA         | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
 | BLOQUE BUSTER | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
@@ -184,6 +184,21 @@ Mediciones automáticas del 2026-12-30, a 1728×1117 y densidad 2, con partidas 
 - Los 10 casos dieron 100 fps, con un `max` de 12,1 ms y ningún frame por encima de 20 ms.
 - Los tirones tampoco se reprodujeron aquí, así que estas filas no sustituyen a las del Chrome y el móvil del usuario.
 - Si la partida terminaba, el script la reiniciaba: 1 vez en BLOQUE BUSTER y 4 en RANARIA, en cada modo.
+
+Mediciones automáticas del 2026-12-31, con el fondo quieto y las mismas condiciones:
+
+- Los 10 casos dieron 100 fps, con un `max` de 12,2 ms y ningún frame por encima de 20 ms. El cambio no se nota en los fps de este equipo, que ya eran estables.
+- Las series de `dev` y del build se solaparon unos segundos.
+- El script reinició la partida 3 veces en BLOQUE BUSTER y 5 en RANARIA, en cada modo.
+
+Coste del fondo el 2026-12-31, en `dev`, con 3 s por caso. Son milisegundos de trabajo por segundo y el rango cubre los 5 juegos:
+
+| Escenario                                    | Trabajo             | Fondo animado | Fondo quieto |
+| -------------------------------------------- | ------------------- | ------------- | ------------ |
+| Escritorio, 1728×1117 a densidad 2           | GPU                 | 175–214       | 57–113       |
+| Escritorio, 1728×1117 a densidad 2           | Repintado (`Paint`) | 12,5–13,7     | 0–0,6        |
+| Móvil emulado, 390×844 a densidad 3, CPU ÷ 4 | GPU                 | 59–82         | 10–31        |
+| Móvil emulado, 390×844 a densidad 3, CPU ÷ 4 | Repintado (`Paint`) | 21,5–31,1     | 0–1,4        |
 
 Cambio de orden acordado con el usuario el 2026-12-31: las filas "Pendiente" se miden después de los pasos 2 y 3, no antes. Para medir el "antes", se ejecuta `document.documentElement.removeAttribute("data-player-open")` en la consola del Reproductor, que recupera el fondo animado hasta recargar o salir. Así, el antes y el después se miden en la misma sesión.
 
