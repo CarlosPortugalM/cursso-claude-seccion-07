@@ -7,12 +7,20 @@ import {
   DIVE_VISIBLE,
   DIVE_WARNING,
   FROG_HALF,
+  GOAL_ROW,
+  H,
+  MAP_H,
   MAP_W,
   MAX_SPEED_FACTOR,
+  MEDIAN_ROW,
   MIN_TIME,
+  PALETTE,
   RIVER_BOTTOM,
   RIVER_TOP,
+  ROAD_BOTTOM,
+  ROAD_TOP,
   SPEED_STEP,
+  START_ROW,
   START_TIME,
   SUPPORT_MARGIN,
 } from "./constants";
@@ -135,4 +143,64 @@ export function speedFactor(level: number): number {
 /** Segundos para completar una travesía. */
 export function crossingTime(level: number): number {
   return Math.max(MIN_TIME, START_TIME - (level - 1));
+}
+
+// ── Dibujo ──────────────────────────────────────────────────────────────────
+// El origen del `ctx` es la esquina superior izquierda del mapa.
+
+function fillRows(
+  ctx: CanvasRenderingContext2D,
+  from: number,
+  to: number,
+  color: string,
+): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(0, from * CELL, MAP_W, (to - from + 1) * CELL);
+}
+
+/** Nenúfar de una boca libre: un círculo abierto por arriba. */
+function drawLily(ctx: CanvasRenderingContext2D, x: number): void {
+  const y = (GOAL_ROW + 0.5) * CELL;
+  ctx.strokeStyle = PALETTE.lily;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y, 15, -Math.PI / 3, (-2 * Math.PI) / 3);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+/** Todo lo que no se mueve: orilla, bocas, río, filas seguras y autopista. */
+export function drawMap(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = PALETTE.background;
+  ctx.fillRect(0, 0, MAP_W, H);
+
+  fillRows(ctx, GOAL_ROW, GOAL_ROW, PALETTE.safe);
+  fillRows(ctx, RIVER_TOP, RIVER_BOTTOM, PALETTE.water);
+  fillRows(ctx, MEDIAN_ROW, MEDIAN_ROW, PALETTE.safe);
+  fillRows(ctx, START_ROW, START_ROW, PALETTE.safe);
+
+  for (const x of BAYS) {
+    ctx.fillStyle = PALETTE.water;
+    ctx.fillRect(x - BAY_HALF, GOAL_ROW * CELL, BAY_HALF * 2, CELL);
+    drawLily(ctx, x);
+  }
+
+  // Líneas discontinuas entre los carriles de la autopista.
+  ctx.save();
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = PALETTE.laneLine;
+  for (let row = ROAD_TOP + 1; row <= ROAD_BOTTOM; row++) {
+    for (let x = CELL / 4; x < MAP_W; x += CELL) {
+      ctx.fillRect(x, row * CELL - 1, CELL / 2, 2);
+    }
+  }
+  ctx.restore();
+}
+
+/** Limita el dibujo al mapa, para que nada asome por los laterales. */
+export function clipToMap(ctx: CanvasRenderingContext2D): void {
+  ctx.beginPath();
+  ctx.rect(0, 0, MAP_W, MAP_H);
+  ctx.clip();
 }

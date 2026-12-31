@@ -1,0 +1,226 @@
+import type { CreateEngine, Display, EnginePhase, EngineState } from "../types";
+import { H, MAP_X, NARROW_VIEW, PALETTE, START_LIVES, W } from "./constants";
+import { clipToMap, drawMap } from "./entities";
+
+const INITIAL_STATE: EngineState = {
+  phase: "ready",
+  score: 0,
+  lives: START_LIVES,
+  level: 1,
+};
+
+// Teclas que harían scroll en la página.
+const SCROLL_KEYS: readonly string[] = [
+  "Space",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+];
+
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.isContentEditable)
+  );
+}
+
+export const createRanariaEngine: CreateEngine = (callbacks) => {
+  // Partida
+  let phase: EnginePhase = "ready";
+  let score = 0;
+  let lives = START_LIVES;
+  let level = 1;
+  let lastEmitted = INITIAL_STATE;
+
+  // Canvas
+  let canvas: HTMLCanvasElement | null = null;
+  let ctx: CanvasRenderingContext2D | null = null;
+  let dprQuery: MediaQueryList | null = null;
+  let rafId: number | null = null;
+  let display: Display = { touch: false, narrow: false };
+  let needsRedraw = false;
+
+  function resetGame(): void {
+    score = 0;
+    lives = START_LIVES;
+    level = 1;
+  }
+
+  function emit(): void {
+    const state: EngineState = { phase, score, lives, level };
+    if (
+      state.phase === lastEmitted.phase &&
+      state.score === lastEmitted.score &&
+      state.lives === lastEmitted.lives &&
+      state.level === lastEmitted.level
+    ) {
+      return;
+    }
+    lastEmitted = state;
+    callbacks.onState(state);
+  }
+
+  // ── Dibujo ────────────────────────────────────────────────────────────────
+
+  function draw(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = PALETTE.background;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(MAP_X, 0);
+    clipToMap(ctx);
+    drawMap(ctx);
+    ctx.restore();
+  }
+
+  // ── Fases ─────────────────────────────────────────────────────────────────
+
+  function start(): void {
+    phase = "playing";
+    emit();
+  }
+
+  function pause(): void {
+    if (phase !== "playing") return;
+    phase = "paused";
+    emit();
+  }
+
+  function resume(): void {
+    if (phase !== "paused") return;
+    phase = "playing";
+    emit();
+  }
+
+  function end(): void {
+    if (phase === "over") return;
+    phase = "over";
+    emit();
+    callbacks.onGameOver(score);
+  }
+
+  function restart(): void {
+    resetGame();
+    phase = "ready";
+    emit();
+  }
+
+  // ── Teclado ───────────────────────────────────────────────────────────────
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (phase === "over" || isTyping(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (SCROLL_KEYS.includes(event.code)) event.preventDefault();
+    if (!event.repeat) press(event.code);
+  }
+
+  function press(code: string): void {
+    if (phase === "over") return;
+
+    if (code === "KeyP" || code === "Escape") {
+      if (phase === "playing") pause();
+      else resume();
+      return;
+    }
+    if (phase === "ready" && code === "Space") start();
+  }
+
+  // Los saltos son de un solo golpe: no hay nada que soltar.
+  function release(): void {}
+
+  function onVisibilityChange(): void {
+    if (document.hidden) pause();
+  }
+
+  // ── Canvas ────────────────────────────────────────────────────────────────
+
+  function setDisplay(next: Display): void {
+    display = next;
+    resizeCanvas();
+  }
+
+  function resizeCanvas(): void {
+    if (!canvas || !ctx) return;
+    const view = display.narrow ? NARROW_VIEW : { x: 0, y: 0, w: W, h: H };
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = view.w * dpr;
+    canvas.height = view.h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, -view.x * dpr, -view.y * dpr);
+    needsRedraw = true;
+  }
+
+  // Si la ventana pasa a una pantalla con otra densidad, se rehace el buffer.
+  function watchDpr(): void {
+    unwatchDpr();
+    dprQuery = window.matchMedia(
+      `(resolution: ${window.devicePixelRatio || 1}dppx)`,
+    );
+    dprQuery.addEventListener("change", onDprChange);
+  }
+
+  function unwatchDpr(): void {
+    dprQuery?.removeEventListener("change", onDprChange);
+    dprQuery = null;
+  }
+
+  function onDprChange(): void {
+    watchDpr();
+    resizeCanvas();
+  }
+
+  function attach(target: HTMLCanvasElement): void {
+    if (canvas === target) return;
+    detach();
+
+    ctx = target.getContext("2d");
+    if (!ctx) return;
+    canvas = target;
+    resizeCanvas();
+
+    window.addEventListener("keydown", onKeydown);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    watchDpr();
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function detach(): void {
+    if (!canvas) return;
+    pause();
+
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+
+    window.removeEventListener("keydown", onKeydown);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    unwatchDpr();
+
+    canvas = null;
+    ctx = null;
+  }
+
+  function loop(): void {
+    // En pausa la imagen queda congelada, salvo que se pida un dibujo.
+    if (ctx && (phase !== "paused" || needsRedraw)) {
+      draw(ctx);
+      needsRedraw = false;
+    }
+
+    if (canvas) rafId = requestAnimationFrame(loop);
+  }
+
+  return {
+    attach,
+    detach,
+    pause,
+    resume,
+    end,
+    restart,
+    press,
+    release,
+    setDisplay,
+  };
+};

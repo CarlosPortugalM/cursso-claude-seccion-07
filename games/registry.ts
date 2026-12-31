@@ -194,6 +194,51 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
       },
     },
   },
+  ranaria: {
+    load: () => import("./ranaria/engine").then((m) => m.createRanariaEngine),
+    meta: {
+      controls: "FLECHAS SALTAR · LLENA LOS 5 NENÚFARES",
+      lives: 3,
+      touch: {
+        buttons: [
+          {
+            code: "ArrowUp",
+            text: "▲",
+            label: "Saltar hacia arriba",
+            zone: "left",
+            col: 2,
+            row: 1,
+          },
+          {
+            code: "ArrowLeft",
+            text: "◀",
+            label: "Saltar a la izquierda",
+            zone: "left",
+            col: 1,
+            row: 2,
+          },
+          {
+            code: "ArrowRight",
+            text: "▶",
+            label: "Saltar a la derecha",
+            zone: "left",
+            col: 3,
+            row: 2,
+          },
+          {
+            code: "ArrowDown",
+            text: "▼",
+            label: "Saltar hacia abajo",
+            zone: "left",
+            col: 2,
+            row: 3,
+          },
+        ],
+        // NARROW_VIEW: el mapa y la barra de tiempo.
+        narrow: { w: 640, h: 600 },
+      },
+    },
+  },
 };
 
 export function hasEngine(id: string): boolean {
