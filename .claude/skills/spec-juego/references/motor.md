@@ -120,6 +120,7 @@ En vertical, un mundo de 800×600 queda pequeño. Si los laterales no son parte 
 - El canvas no pinta puntuación, vidas, nivel, pausa ni fin de partida: eso es de React. Sí puede pintar indicadores propios del juego, como "TRIPLE 4s" en ROCAS.
 - El canvas no lee variables CSS. `PALETTE` repite los hex de `app/globals.css`, con un comentario que lo diga.
 - El glow usa `shadowBlur` de unos 8 px en los objetos principales, no en las partículas. En tableros con muchas celdas se aplica solo a lo que se mueve.
+- Durante la partida, fuera del canvas solo se animan `transform` y `opacity`. Otras propiedades, como `background-position` o `box-shadow`, obligan a repintar en cada frame. Por eso el fondo de la web se detiene en el Reproductor (SPEC 12).
 - Si se usan imágenes, van en `public/games/<id>/`. El motor las carga y dibuja sin fallar mientras no estén listas.
 
 ## Qué se descarta al portar

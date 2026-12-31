@@ -158,26 +158,26 @@ Se completa en los pasos 1 y 4.
 | BLOQUE BUSTER | Mac M1, Chromium 158 automatizado | build | 11,6 ms     | 11,0 ms       | Sí       |
 | SERPENTINA    | Mac M1, Chromium 158 automatizado | build | 11,3 ms     | 11,0 ms       | Sí       |
 | RANARIA       | Mac M1, Chromium 158 automatizado | build | 11,4 ms     | 11,0 ms       | Sí       |
-| ROCAS         | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
-| CAÍDA         | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
-| BLOQUE BUSTER | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
-| SERPENTINA    | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
-| RANARIA       | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
-| ROCAS         | Mac del usuario, Chrome           | build | Pendiente   |               |          |
-| CAÍDA         | Mac del usuario, Chrome           | build | Pendiente   |               |          |
-| BLOQUE BUSTER | Mac del usuario, Chrome           | build | Pendiente   |               |          |
-| SERPENTINA    | Mac del usuario, Chrome           | build | Pendiente   |               |          |
-| RANARIA       | Mac del usuario, Chrome           | build | Pendiente   |               |          |
-| ROCAS         | Móvil del usuario                 | dev   | Pendiente   |               |          |
-| CAÍDA         | Móvil del usuario                 | dev   | Pendiente   |               |          |
-| BLOQUE BUSTER | Móvil del usuario                 | dev   | Pendiente   |               |          |
-| SERPENTINA    | Móvil del usuario                 | dev   | Pendiente   |               |          |
-| RANARIA       | Móvil del usuario                 | dev   | Pendiente   |               |          |
-| ROCAS         | Móvil del usuario                 | build | Pendiente   |               |          |
-| CAÍDA         | Móvil del usuario                 | build | Pendiente   |               |          |
-| BLOQUE BUSTER | Móvil del usuario                 | build | Pendiente   |               |          |
-| SERPENTINA    | Móvil del usuario                 | build | Pendiente   |               |          |
-| RANARIA       | Móvil del usuario                 | build | Pendiente   |               |          |
+| ROCAS         | Mac del usuario, Chrome           | dev   | No medido   | No medido     | —        |
+| CAÍDA         | Mac del usuario, Chrome           | dev   | No medido   | No medido     | —        |
+| BLOQUE BUSTER | Mac del usuario, Chrome           | dev   | No medido   | No medido     | —        |
+| SERPENTINA    | Mac del usuario, Chrome           | dev   | No medido   | No medido     | —        |
+| RANARIA       | Mac del usuario, Chrome           | dev   | No medido   | No medido     | —        |
+| ROCAS         | Mac del usuario, Chrome           | build | No medido   | No medido     | —        |
+| CAÍDA         | Mac del usuario, Chrome           | build | No medido   | No medido     | —        |
+| BLOQUE BUSTER | Mac del usuario, Chrome           | build | No medido   | No medido     | —        |
+| SERPENTINA    | Mac del usuario, Chrome           | build | No medido   | No medido     | —        |
+| RANARIA       | Mac del usuario, Chrome           | build | No medido   | No medido     | —        |
+| ROCAS         | Móvil del usuario                 | dev   | No medido   | No medido     | —        |
+| CAÍDA         | Móvil del usuario                 | dev   | No medido   | No medido     | —        |
+| BLOQUE BUSTER | Móvil del usuario                 | dev   | No medido   | No medido     | —        |
+| SERPENTINA    | Móvil del usuario                 | dev   | No medido   | No medido     | —        |
+| RANARIA       | Móvil del usuario                 | dev   | No medido   | No medido     | —        |
+| ROCAS         | Móvil del usuario                 | build | No medido   | No medido     | —        |
+| CAÍDA         | Móvil del usuario                 | build | No medido   | No medido     | —        |
+| BLOQUE BUSTER | Móvil del usuario                 | build | No medido   | No medido     | —        |
+| SERPENTINA    | Móvil del usuario                 | build | No medido   | No medido     | —        |
+| RANARIA       | Móvil del usuario                 | build | No medido   | No medido     | —        |
 
 Mediciones automáticas del 2026-12-30, a 1728×1117 y densidad 2, con partidas de 30 s jugadas por un script:
 
@@ -200,7 +200,7 @@ Coste del fondo el 2026-12-31, en `dev`, con 3 s por caso. Son milisegundos de t
 | Móvil emulado, 390×844 a densidad 3, CPU ÷ 4 | GPU                 | 59–82         | 10–31        |
 | Móvil emulado, 390×844 a densidad 3, CPU ÷ 4 | Repintado (`Paint`) | 21,5–31,1     | 0–1,4        |
 
-Cambio de orden acordado con el usuario el 2026-12-31: las filas "Pendiente" se miden después de los pasos 2 y 3, no antes. Para medir el "antes", se ejecuta `document.documentElement.removeAttribute("data-player-open")` en la consola del Reproductor, que recupera el fondo animado hasta recargar o salir. Así, el antes y el después se miden en la misma sesión.
+El usuario decidió el 2026-12-31 no medir en su Chrome ni en su móvil: «No voy a medir, todo se ve mejor ya». Las filas "No medido" se quedan así, y el objetivo de `p95` en sus equipos no está comprobado con datos.
 
 ## Decisiones
 
