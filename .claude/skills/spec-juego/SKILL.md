@@ -1,6 +1,6 @@
 ---
 name: spec-juego
-description: Redacta el spec para añadir un juego jugable a Arcade Vault, con su motor de canvas, su entrada en el catálogo y su leaderboard real. Úsala siempre que se pida crear, portar, integrar o conectar un juego en la plataforma, o darle puntuaciones reales a uno simulado, tanto si parte de código de references/started-games/ (Tetris, Arkanoid…) o de otra carpeta como si es solo una idea. No implementa; de eso se encarga /spec-impl.
+description: Redacta el spec para añadir un juego jugable a Arcade Vault, con su motor de canvas, su entrada en el catálogo y su leaderboard real. Úsala siempre que se pida crear, portar, integrar o conectar un juego en la plataforma, o darle puntuaciones reales a uno simulado, tanto si parte de código de references/started-games/ (Tetris, Arkanoid…) o de otra carpeta como si es solo una idea. No implementa; de eso se encarga /spec-impl-game.
 argument-hint: "<juego, ruta de la carpeta o idea>"
 allowed-tools: Read, Glob, Grep, Write, AskUserQuestion, Bash(ls:*), Bash(date:*), Bash(wc:*)
 ---
@@ -20,7 +20,7 @@ Juegos con código de partida:
 
 Esta skill es la versión de `/spec` para juegos: mismo proceso y mismo formato de documento, con las decisiones de plataforma ya tomadas. SPEC 05 resolvió el motor y SPEC 06 el leaderboard. Aquí se reutiliza lo que construyeron y solo se decide lo propio de cada juego.
 
-El resultado es un único archivo, `specs/NN-slug.md`, que `/spec-impl` pueda ejecutar sin improvisar. El spec es el contrato de la implementación: si es vago, el código improvisa. Por eso se va despacio al definir y rápido al escribir.
+El resultado es un único archivo, `specs/NN-slug.md`, que `/spec-impl-game` pueda ejecutar sin improvisar. El spec es el contrato de la implementación: si es vago, el código improvisa. Por eso se va despacio al definir y rápido al escribir.
 
 Sigue las cuatro fases en orden. **Nunca te saltes la fase 2.**
 
@@ -132,7 +132,7 @@ En todo el documento:
 5. Confirma al usuario:
    - La ruta del archivo.
    - En pocas líneas, las decisiones que más afectan al juego y los detalles que fijaste sin preguntar.
-   - Que está en `Borrador`: lo revisa, cambia el estado a `Aprobado` y lanza `/spec-impl NN-slug`.
+   - Que está en `Borrador`: lo revisa, cambia el estado a `Aprobado` y lanza `/spec-impl-game NN-slug`.
 
 Para ahí.
 

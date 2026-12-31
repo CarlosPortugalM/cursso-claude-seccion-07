@@ -29,9 +29,11 @@ Para decidir qué juego añadir se usa el agente `@game-planner` (`.claude/agent
 
 Para explorar ideas sobre un tema se usa `@game-jam` (`.claude/agents/game-jam.md`): lanza tres `game-jam-designer` en paralelo, que dejan tres specs en `specs/game-jam/<game-id>.md`, sin número. El que elija el usuario se copia a `specs/` como `Borrador`, ya numerado.
 
-Para añadir un juego, o dar motor a uno simulado, se usa `/spec-juego` (`.claude/skills/spec-juego/`) en lugar de `/spec`: redacta el spec del motor, el catálogo y el leaderboard. Después se implementa con `/spec-impl`.
+Para añadir un juego, o dar motor a uno simulado, se usa `/spec-juego` (`.claude/skills/spec-juego/`) en lugar de `/spec`: redacta el spec del motor, el catálogo y el leaderboard. Después se implementa con `/spec-impl-game` (`.claude/skills/spec-impl-game/`): hace lo mismo que `/spec-impl` y, al terminar, lanza `@skin-designer` y luego `@mobile-porter`, uno detrás de otro.
 
 Para configurar y validar las skins de un juego se usa `@skin-designer` (`.claude/agents/skin-designer.md`), indicándole cuál: trabaja en uno por encargo y registra el estado en `references/game-with-themes.md`. Cada juego con motor debe tener al menos `clasico` (por defecto), `neon` y `retro`, legibles en modo oscuro y claro. Edita el motor directamente, sin spec.
+
+Para revisar y corregir la versión móvil, tanto las páginas como el Reproductor táctil, se usa `@mobile-porter` (`.claude/agents/mobile-porter.md`). Su referencia es el spec 10. Se le puede indicar una pantalla o un juego; si no, revisa toda la plataforma.
 
 `references/` contiene las plantillas y los juegos originales que se portan. Es material de consulta: no se importa desde la app, y los `CLAUDE.md` que incluye no aplican a este proyecto.
 

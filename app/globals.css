@@ -645,6 +645,13 @@
 .stat-strip .l { font-family: var(--mono); font-size: 10px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.12em; }
 .stat-strip .v { font-family: var(--pixel); font-size: 16px; color: var(--cyan); margin-top: 6px; text-shadow: 0 0 6px rgba(0,245,255,0.5); }
 .detail-actions { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+/* Las estrellas de dificultad y JUGAR AHORA, en una sola línea. */
+@media (max-width: 600px) { .stat-strip .v { word-spacing: -0.9em; } }
+@media (max-width: 399.98px) { .stat-strip .v { font-size: 14px; } }
+@media (max-width: 359.98px) {
+  .stat-strip .v { font-size: 12px; }
+  .detail-actions .btn.xl { padding-inline: 24px; }
+}
 
 .leaderboard {
   border: 1px solid var(--line);
