@@ -165,6 +165,32 @@ export function bayAt(x: number): number | null {
   return index === -1 ? null : index;
 }
 
+/** Carril de esa fila, con su índice en `LANES`, o `null` si es segura. */
+function laneAt(row: number): { lane: Lane; index: number } | null {
+  const index = LANES.findIndex((lane) => lane.row === row);
+  return index === -1 ? null : { lane: LANES[index], index };
+}
+
+/** Px que el río arrastra a la rana en `dt` segundos. Fuera del río, 0. */
+export function riverDrift(row: number, dt: number, factor: number): number {
+  const found = isRiver(row) ? laneAt(row) : null;
+  return found ? found.lane.dir * found.lane.speed * factor * dt : 0;
+}
+
+/** Si la rana, ya caída en esa fila, pierde una vida por lo que hay en ella. */
+export function isDeadly(
+  row: number,
+  x: number,
+  offsets: readonly number[],
+  clock: number,
+): boolean {
+  const found = laneAt(row);
+  if (!found) return false;
+  const { lane, index } = found;
+  if (!isRiver(row)) return hitsVehicle(lane, offsets[index], x);
+  return isOutside(x) || !isSupported(lane, offsets[index], clock, x);
+}
+
 // ── Saltos ──────────────────────────────────────────────────────────────────
 
 /** Salto desde esa posición, o `null` si no se puede saltar hacia ese lado. */
@@ -381,14 +407,16 @@ const ANGLES: Readonly<Record<Direction, number>> = {
   left: -Math.PI / 2,
 };
 
-/** Rana quieta o en pleno salto, con las patas extendidas. */
+/** Rana quieta o en pleno salto, con las patas extendidas. Muerta, gris y con cruz. */
 export function drawFrog(
   ctx: CanvasRenderingContext2D,
   x: number,
   row: number,
   facing: Direction,
   hop: Hop | null,
+  dead: boolean,
 ): void {
+  const color = dead ? PALETTE.deadFrog : PALETTE.frog;
   const progress = hop ? Math.min(1, hop.time / HOP_TIME) : 0;
   const drawX = hop ? hop.fromX + (hop.toX - hop.fromX) * progress : x;
   const drawRow = hop
@@ -399,7 +427,7 @@ export function drawFrog(
   ctx.translate(drawX, (drawRow + 0.5) * CELL);
   ctx.rotate(ANGLES[facing]);
 
-  ctx.strokeStyle = PALETTE.frog;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 4;
   ctx.lineCap = "round";
   const reach = hop ? 17 : 13;
@@ -413,13 +441,26 @@ export function drawFrog(
   }
   ctx.stroke();
 
-  ctx.fillStyle = PALETTE.frog;
-  ctx.shadowColor = PALETTE.frog;
-  ctx.shadowBlur = GLOW;
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = dead ? 0 : GLOW;
   ctx.beginPath();
   ctx.ellipse(0, 0, FROG_W / 2, FROG_H / 2, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
+
+  if (dead) {
+    ctx.strokeStyle = PALETTE.deadCross;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-6, -6);
+    ctx.lineTo(6, 6);
+    ctx.moveTo(6, -6);
+    ctx.lineTo(-6, 6);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
 
   for (const side of [-1, 1]) {
     ctx.fillStyle = PALETTE.eye;

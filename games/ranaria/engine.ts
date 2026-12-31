@@ -1,5 +1,6 @@
 import type { CreateEngine, Display, EnginePhase, EngineState } from "../types";
 import {
+  DEAD_TIME,
   H,
   MAP_X,
   HOP_TIME,
@@ -16,11 +17,13 @@ import {
   drawFrog,
   drawLanes,
   drawMap,
+  isDeadly,
+  riverDrift,
   initialOffsets,
   moveLanes,
   speedFactor,
 } from "./entities";
-import type { Direction, Hop } from "./entities";
+import type { Direction, Hop, Wait } from "./entities";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -72,6 +75,10 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   let hop: Hop | null = null;
   /** Última pulsación sin ejecutar. */
   let pending: Direction | null = null;
+  /** Pausa interna tras llegar o morir. Hacia fuera, la fase sigue igual. */
+  let wait: Wait | null = null;
+  /** Desde el golpe hasta que vuelve a la salida, o hasta otra partida. */
+  let dead = false;
   let lastEmitted = INITIAL_STATE;
 
   // Canvas
@@ -98,6 +105,8 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     facing = "up";
     hop = null;
     pending = null;
+    wait = null;
+    dead = false;
   }
 
   function emit(): void {
@@ -118,9 +127,42 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
 
   function update(dt: number): void {
     if (phase !== "playing") return;
-    offsets = moveLanes(offsets, dt, speedFactor(level));
+    if (wait) {
+      updateWait(wait, dt);
+      return;
+    }
+    const factor = speedFactor(level);
+    offsets = moveLanes(offsets, dt, factor);
     diveClock += dt;
+    drag(dt, factor);
     updateHop(dt);
+    if (!hop && isDeadly(row, x, offsets, diveClock)) loseLife();
+  }
+
+  function updateWait({ kind, timeLeft }: Wait, dt: number): void {
+    wait = { kind, timeLeft: timeLeft - dt };
+    if (wait.timeLeft <= 0) placeAtStart();
+  }
+
+  /** El río mueve a la rana, salvo en un salto vertical, que conserva la X. */
+  function drag(dt: number, factor: number): void {
+    const dx = riverDrift(row, dt, factor);
+    if (!hop) x += dx;
+    else if (hop.toRow === hop.fromRow) {
+      hop = { ...hop, fromX: hop.fromX + dx, toX: hop.toX + dx };
+    }
+  }
+
+  function loseLife(): void {
+    dead = true;
+    pending = null;
+    lives--;
+    if (lives === 0) {
+      end();
+      return;
+    }
+    wait = { kind: "dead", timeLeft: DEAD_TIME };
+    emit();
   }
 
   /** Avanza el salto en curso o empieza el pendiente. */
@@ -150,7 +192,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     clipToMap(ctx);
     drawMap(ctx);
     drawLanes(ctx, offsets, diveClock);
-    drawFrog(ctx, x, row, facing, hop);
+    drawFrog(ctx, x, row, facing, hop, dead);
     ctx.restore();
   }
 
@@ -211,7 +253,7 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
       return;
     }
     const direction = HOP_KEYS[code];
-    if (phase === "playing" && direction) pending = direction;
+    if (phase === "playing" && !wait && direction) pending = direction;
   }
 
   // Los saltos son de un solo golpe: no hay nada que soltar.
