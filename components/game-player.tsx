@@ -114,16 +114,15 @@ export function GamePlayer({ game }: { game: Game }) {
     [],
   );
 
-  const engine = useGameEngine(game.id, canvasRef, engineCallbacks);
-
   const touch = useMediaQuery("(pointer: coarse)");
   const portrait = useMediaQuery("(orientation: portrait)");
   const narrowView = engineMeta?.touch.narrow;
   const narrow = touch && portrait && narrowView !== undefined;
 
-  useEffect(() => {
-    engine?.setDisplay({ touch, narrow });
-  }, [engine, touch, narrow]);
+  const engine = useGameEngine(game.id, canvasRef, engineCallbacks, {
+    touch,
+    narrow,
+  });
 
   // Al girar el dispositivo, los botones cambian de sitio: se pausa para que el
   // jugador recoloque los dedos. Fuera de la partida, `pause()` no hace nada.

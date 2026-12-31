@@ -186,36 +186,11 @@ export const FROG_H = 24;
 export const VEHICLE_H = 28;
 export const LOG_H = 30;
 export const SHELL_SIZE = 30;
-export const GLOW = 8;
+/** Lado de los bloques en las skins de formas macizas. */
+export const BLOCK = 4;
 
 /** Barra de tiempo, en coordenadas del mundo. */
 export const TIME_BAR = { textX: 100, x: 220, y: 572, w: 440, h: 16 } as const;
 /** Fracción de tiempo por debajo de la cual la barra cambia de color. */
 export const TIME_MEDIUM = 0.5;
 export const TIME_LOW = 0.25;
-
-// ── Colores ─────────────────────────────────────────────────────────────────
-// Repite los tokens de `app/globals.css`: el canvas no lee variables CSS.
-export const PALETTE = {
-  background: "#0a0a0f", // --bg
-  laneLine: "#8a8fb5",
-  safe: "#0d2a1c",
-  water: "#001f2a",
-  frog: "#00ff88",
-  eye: "#ffffff",
-  pupil: "#0a0a0f",
-  deadFrog: "#8a8fb5",
-  deadCross: "#ffffff",
-  carMagenta: "#ff006e",
-  carYellow: "#f5ff00",
-  carCyan: "#00f5ff",
-  truck: "#d040ff",
-  wheel: "#8a8fb5",
-  log: "#ff7700",
-  turtle: "#00f5ff",
-  lily: "#00ff88",
-  timeHigh: "#00ff88",
-  timeMedium: "#f5ff00",
-  timeLow: "#ff006e",
-  text: "#e6e9ff", // --ink
-} as const;

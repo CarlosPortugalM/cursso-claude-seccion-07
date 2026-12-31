@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { loadEngine } from "./registry";
-import type { EngineCallbacks, GameEngine } from "./types";
+import type { Display, EngineCallbacks, GameEngine } from "./types";
 
 /**
  * Carga el motor del juego (si lo tiene) y lo conecta al canvas.
@@ -16,9 +16,12 @@ export function useGameEngine(
   id: string,
   canvasRef: RefObject<HTMLCanvasElement | null>,
   callbacks: EngineCallbacks,
+  { touch, narrow }: Display,
 ): GameEngine | null {
   // Los callbacks se leen desde un ref para no recrear el motor en cada render.
   const callbacksRef = useRef(callbacks);
+  // Igual con la vista: el motor la recibe antes de dibujar su primer frame.
+  const displayRef = useRef<Display>({ touch, narrow });
   const engineRef = useRef<GameEngine | null>(null);
   const engineIdRef = useRef<string | null>(null);
   // Espejo del ref para que el consumidor reciba un re-render cuando el motor
@@ -27,6 +30,7 @@ export function useGameEngine(
 
   useEffect(() => {
     callbacksRef.current = callbacks;
+    displayRef.current = { touch, narrow };
   });
 
   useEffect(() => {
@@ -61,11 +65,15 @@ export function useGameEngine(
               onGameOver: (score) => callbacksRef.current.onGameOver(score),
             });
             engineRef.current = created;
+            created.setDisplay(displayRef.current);
             setEngine(created);
             connect(created);
           })
           .catch((error: unknown) => {
-            console.error(`No se pudo cargar el motor del juego "${id}".`, error);
+            console.error(
+              `No se pudo cargar el motor del juego "${id}".`,
+              error,
+            );
           });
       }
     }
@@ -75,6 +83,10 @@ export function useGameEngine(
       engineRef.current?.detach();
     };
   }, [id, canvasRef]);
+
+  useEffect(() => {
+    engine?.setDisplay({ touch, narrow });
+  }, [engine, touch, narrow]);
 
   return engine;
 }

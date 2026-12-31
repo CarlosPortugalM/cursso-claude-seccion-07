@@ -1,5 +1,12 @@
 import { MAX_SCORE } from "@/lib/scores";
-import type { CreateEngine, Display, EnginePhase, EngineState } from "../types";
+import type {
+  Appearance,
+  ColorModeSetting,
+  CreateEngine,
+  Display,
+  EnginePhase,
+  EngineState,
+} from "../types";
 import {
   ARRIVED_TIME,
   BAY_POINTS,
@@ -7,10 +14,10 @@ import {
   DEAD_TIME,
   GOAL_ROW,
   H,
+  MAP_W,
   MAP_X,
   HOP_TIME,
   NARROW_VIEW,
-  PALETTE,
   ROUND_POINTS,
   ROW_POINTS,
   SECOND_POINTS,
@@ -24,6 +31,7 @@ import {
   clipToMap,
   createHop,
   crossingTime,
+  drawBorder,
   drawFrog,
   drawLanes,
   drawMap,
@@ -35,6 +43,15 @@ import {
   speedFactor,
 } from "./entities";
 import type { Direction, Hop, Wait } from "./entities";
+import {
+  loadMode,
+  loadSkin,
+  nextSkin,
+  saveMode,
+  saveSkin,
+  SKINS,
+} from "./skins";
+import type { Look, Skin } from "./skins";
 
 const INITIAL_STATE: EngineState = {
   phase: "ready",
@@ -98,10 +115,18 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
   let dead = false;
   let lastEmitted = INITIAL_STATE;
 
+  // Aspecto
+  let skin = loadSkin();
+  let mode = loadMode();
+  let look: Look = skin.looks.dark; // `attach` lo ajusta al modo elegido
+  let appearance: Appearance = { skinId: skin.id, mode };
+  const appearanceListeners = new Set<() => void>();
+
   // Canvas
   let canvas: HTMLCanvasElement | null = null;
   let ctx: CanvasRenderingContext2D | null = null;
   let dprQuery: MediaQueryList | null = null;
+  let darkQuery: MediaQueryList | null = null;
   let rafId: number | null = null;
   let lastTime: number | null = null;
   let display: Display = { touch: false, narrow: false };
@@ -245,20 +270,35 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
 
   // ── Dibujo ────────────────────────────────────────────────────────────────
 
+  /** Nombre de la skin, en el lateral derecho, fuera del mapa. */
+  function drawSkinName(ctx: CanvasRenderingContext2D): void {
+    if (display.touch) return;
+    const x = (MAP_X + MAP_W + W) / 2;
+    ctx.fillStyle = look.label;
+    ctx.font = "13px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SKIN · K", x, H / 2 - 10);
+    ctx.fillText(skin.name, x, H / 2 + 10);
+  }
+
   function draw(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = PALETTE.background;
+    ctx.fillStyle = look.background;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
     ctx.translate(MAP_X, 0);
+    drawBorder(ctx, look);
     clipToMap(ctx);
-    drawMap(ctx, filled);
-    drawLanes(ctx, offsets, diveClock);
+    drawMap(ctx, filled, look);
+    drawLanes(ctx, offsets, diveClock, look);
     // Al llegar, la rana ya se ve dentro de su boca.
-    if (wait?.kind !== "arrived") drawFrog(ctx, x, row, facing, hop, dead);
+    if (wait?.kind !== "arrived")
+      drawFrog(ctx, x, row, facing, hop, dead, look);
     ctx.restore();
 
-    drawTimeBar(ctx, timeLeft / crossingTime(level));
+    drawTimeBar(ctx, timeLeft / crossingTime(level), look);
+    drawSkinName(ctx);
   }
 
   // ── Fases ─────────────────────────────────────────────────────────────────
@@ -296,6 +336,32 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     emit();
   }
 
+  // ── Skin y modo de color ──────────────────────────────────────────────────
+
+  function updateLook(): void {
+    const system = darkQuery?.matches ? "dark" : "light";
+    look = skin.looks[mode === "auto" ? system : mode];
+    needsRedraw = true; // también en pausa
+  }
+
+  function notifyAppearance(): void {
+    appearance = { skinId: skin.id, mode };
+    updateLook();
+    appearanceListeners.forEach((listener) => listener());
+  }
+
+  function changeSkin(next: Skin): void {
+    skin = next;
+    saveSkin(skin);
+    notifyAppearance();
+  }
+
+  function changeMode(next: ColorModeSetting): void {
+    mode = next;
+    saveMode(mode);
+    notifyAppearance();
+  }
+
   // ── Teclado ───────────────────────────────────────────────────────────────
 
   function onKeydown(event: KeyboardEvent): void {
@@ -311,6 +377,10 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     if (code === "KeyP" || code === "Escape") {
       if (phase === "playing") pause();
       else resume();
+      return;
+    }
+    if (code === "KeyK") {
+      changeSkin(nextSkin(skin));
       return;
     }
     if (phase === "ready") {
@@ -373,6 +443,10 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     canvas = target;
     resizeCanvas();
 
+    darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    darkQuery.addEventListener("change", updateLook);
+    updateLook();
+
     window.addEventListener("keydown", onKeydown);
     document.addEventListener("visibilitychange", onVisibilityChange);
     watchDpr();
@@ -391,6 +465,8 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     window.removeEventListener("keydown", onKeydown);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     unwatchDpr();
+    darkQuery?.removeEventListener("change", updateLook);
+    darkQuery = null;
 
     canvas = null;
     ctx = null;
@@ -421,5 +497,18 @@ export const createRanariaEngine: CreateEngine = (callbacks) => {
     press,
     release,
     setDisplay,
+    appearance: {
+      skins: SKINS,
+      get: () => appearance,
+      subscribe(listener) {
+        appearanceListeners.add(listener);
+        return () => appearanceListeners.delete(listener);
+      },
+      setSkin(id) {
+        const next = SKINS.find((candidate) => candidate.id === id);
+        if (next) changeSkin(next);
+      },
+      setMode: changeMode,
+    },
   };
 };

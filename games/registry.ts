@@ -197,8 +197,9 @@ const ENGINES: Readonly<Record<string, EngineEntry>> = {
   ranaria: {
     load: () => import("./ranaria/engine").then((m) => m.createRanariaEngine),
     meta: {
-      controls: "FLECHAS SALTAR · LLENA LOS 5 NENÚFARES",
+      controls: "FLECHAS SALTAR · LLENA LOS 5 NENÚFARES · K SKIN",
       lives: 3,
+      skins: true,
       touch: {
         buttons: [
           {
