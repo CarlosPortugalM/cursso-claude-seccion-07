@@ -146,8 +146,44 @@ Calidad:
 
 Se completa en los pasos 1 y 4.
 
-| Juego | Equipo y navegador | Modo | `p95` antes | `p95` después | ¿Cumple? |
-| ----- | ------------------ | ---- | ----------- | ------------- | -------- |
+| Juego         | Equipo y navegador                | Modo  | `p95` antes | `p95` después | ¿Cumple? |
+| ------------- | --------------------------------- | ----- | ----------- | ------------- | -------- |
+| ROCAS         | Mac M1, Chromium 158 automatizado | dev   | 10,7 ms     |               |          |
+| CAÍDA         | Mac M1, Chromium 158 automatizado | dev   | 10,7 ms     |               |          |
+| BLOQUE BUSTER | Mac M1, Chromium 158 automatizado | dev   | 11,0 ms     |               |          |
+| SERPENTINA    | Mac M1, Chromium 158 automatizado | dev   | 11,0 ms     |               |          |
+| RANARIA       | Mac M1, Chromium 158 automatizado | dev   | 11,3 ms     |               |          |
+| ROCAS         | Mac M1, Chromium 158 automatizado | build | 11,3 ms     |               |          |
+| CAÍDA         | Mac M1, Chromium 158 automatizado | build | 11,6 ms     |               |          |
+| BLOQUE BUSTER | Mac M1, Chromium 158 automatizado | build | 11,6 ms     |               |          |
+| SERPENTINA    | Mac M1, Chromium 158 automatizado | build | 11,3 ms     |               |          |
+| RANARIA       | Mac M1, Chromium 158 automatizado | build | 11,4 ms     |               |          |
+| ROCAS         | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
+| CAÍDA         | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
+| BLOQUE BUSTER | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
+| SERPENTINA    | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
+| RANARIA       | Mac del usuario, Chrome           | dev   | Pendiente   |               |          |
+| ROCAS         | Mac del usuario, Chrome           | build | Pendiente   |               |          |
+| CAÍDA         | Mac del usuario, Chrome           | build | Pendiente   |               |          |
+| BLOQUE BUSTER | Mac del usuario, Chrome           | build | Pendiente   |               |          |
+| SERPENTINA    | Mac del usuario, Chrome           | build | Pendiente   |               |          |
+| RANARIA       | Mac del usuario, Chrome           | build | Pendiente   |               |          |
+| ROCAS         | Móvil del usuario                 | dev   | Pendiente   |               |          |
+| CAÍDA         | Móvil del usuario                 | dev   | Pendiente   |               |          |
+| BLOQUE BUSTER | Móvil del usuario                 | dev   | Pendiente   |               |          |
+| SERPENTINA    | Móvil del usuario                 | dev   | Pendiente   |               |          |
+| RANARIA       | Móvil del usuario                 | dev   | Pendiente   |               |          |
+| ROCAS         | Móvil del usuario                 | build | Pendiente   |               |          |
+| CAÍDA         | Móvil del usuario                 | build | Pendiente   |               |          |
+| BLOQUE BUSTER | Móvil del usuario                 | build | Pendiente   |               |          |
+| SERPENTINA    | Móvil del usuario                 | build | Pendiente   |               |          |
+| RANARIA       | Móvil del usuario                 | build | Pendiente   |               |          |
+
+Mediciones automáticas del 2026-12-30, a 1728×1117 y densidad 2, con partidas de 30 s jugadas por un script:
+
+- Los 10 casos dieron 100 fps, con un `max` de 12,1 ms y ningún frame por encima de 20 ms.
+- Los tirones tampoco se reprodujeron aquí, así que estas filas no sustituyen a las del Chrome y el móvil del usuario.
+- Si la partida terminaba, el script la reiniciaba: 1 vez en BLOQUE BUSTER y 4 en RANARIA, en cada modo.
 
 ## Decisiones
 
